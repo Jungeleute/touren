@@ -261,7 +261,7 @@ if(qs.has('ansehen'))localStorage.removeItem('touren-edit');
 if(qs.has('bearbeiten')||qs.has('ansehen'))history.replaceState(null,'',location.pathname+location.hash);
 const editing=localStorage.getItem('touren-edit')==='1';
 document.body.classList.toggle('edit',editing);
-const REPO=location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]+'/'+(location.pathname.split('/')[1]||'touren'):'cedrikcukelj-bit/touren';
+const REPO=location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]+'/'+(location.pathname.split('/')[1]||'touren'):'Jungeleute/touren';
 function sendJob(title,body){
  window.open('https://github.com/'+REPO+'/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body),'_blank','noopener');
  watchJobs(true);

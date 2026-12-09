@@ -34,8 +34,10 @@ button:focus-visible,.btn:focus-visible{outline:3px solid var(--blue);outline-of
 .ride b{display:block;font:700 24px "Barlow Condensed",sans-serif}.ride small{color:var(--mute)}
 .warn{background:var(--red);color:#fff;border-radius:10px;padding:8px 12px;margin-top:8px;font-weight:600}
 .tours{list-style:none;margin:8px 0 0;padding:0}
-.tours li{border-bottom:1px solid var(--line)}
-.tours a{display:block;padding:8px 0;color:var(--ink);text-decoration:none;min-height:44px}
+.tours li{border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.tours a{display:block;flex:1;padding:8px 0;color:var(--ink);text-decoration:none;min-height:44px}
+.tours .del{width:44px;padding:0;flex:none;color:var(--red);font-size:18px;background:transparent}
+.tours .del:hover{background:var(--red);color:#fff;border-color:var(--red)}
 .tours li.on b{color:var(--red)}.tours small{display:block;color:var(--mute)}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 .legsTitle{font:700 18px "Barlow Condensed",sans-serif;margin:14px 0 8px}
@@ -175,8 +177,11 @@ function renderList(){
  const ul=$('tours');ul.replaceChildren();
  for(const t of tours){const li=document.createElement('li');if(t.id===cur)li.className='on';
   const a=document.createElement('a');a.href='#'+t.id;const b=document.createElement('b');b.textContent=t.name;const sm=document.createElement('small');
-  sm.textContent=t.km+' km'+(t.rundtour?' · Rundtour':'')+(t.dauer?' · '+t.dauer:'');a.append(b,sm);li.append(a);ul.append(li)}
+  sm.textContent=t.km+' km'+(t.rundtour?' · Rundtour':'')+(t.dauer?' · '+t.dauer:'');a.append(b,sm);
+  const x=document.createElement('button');x.className='ed del';x.type='button';x.textContent='✕';x.title='Tour löschen';x.setAttribute('aria-label','„'+t.name+'“ löschen');
+  x.addEventListener('click',()=>delTour(t));li.append(a,x);ul.append(li)}
 }
+function delTour(t){if(confirm('„'+t.name+'“ für alle löschen?')){sendJob('Löschen '+t.id+' – '+t.name,'Tour löschen: '+t.name);say('GitHub geöffnet: dort auf „Create“ tippen. Danach verschwindet die Tour.')}}
 
 /* ---------- Google Maps: jede Etappe ab dem eigenen Standort ---------- */
 const place=s=>s.lat!=null?s.lat+','+s.lon:s.name;
@@ -274,8 +279,7 @@ $('stopForm').addEventListener('submit',e=>{e.preventDefault();const t=tour();if
  if(!lines.length)return;
  sendJob('Stopp '+t.id+' – '+t.name,(nm&&lines.length===1?nm+' | ':'')+lines.join('\n'));
  $('stopIn').value='';$('stopName').value='';say('GitHub geöffnet: dort auf „Create“ tippen.')});
-$('delBtn').addEventListener('click',()=>{const t=tour();if(!t)return;
- if(confirm('„'+t.name+'“ für alle löschen?'))sendJob('Löschen '+t.id+' – '+t.name,'Tour löschen: '+t.name)});
+$('delBtn').addEventListener('click',()=>{const t=tour();if(t)delTour(t)});
 
 // laufende Importe anzeigen; wenn einer fertig ist, Touren neu laden
 let jobTimer=null,lastOpen=-1;

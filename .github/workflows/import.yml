@@ -2,7 +2,7 @@ name: Touren-Import
 # Läuft, wenn der Besitzer des Projekts über die Seite eine Tour, einen Zwischenstopp oder ein Löschen schickt.
 on:
   issues:
-    types: [opened]
+    types: [opened, reopened]
 permissions:
   contents: write
   issues: write

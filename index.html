@@ -84,8 +84,20 @@ textarea{resize:vertical}.field{display:grid;gap:8px}.field .row input{width:aut
    <input id="tourUrl" type="url" required placeholder="Calimoto-Link einfügen" style="flex:1 1 200px">
    <button class="pri">Importieren</button>
   </form>
-  <p class="hint">Danach öffnet sich GitHub: dort einmal auf „Create“ tippen. Nach ein paar Minuten (meist unter 10) erscheint die Tour hier von selbst.</p>
+  <p class="hint" id="sendHint"></p>
   <div id="jobs"></div>
+  <details id="keyBox" style="margin-top:6px"><summary id="keySum">Ein-Klick-Schlüssel</summary>
+   <p class="hint" style="margin-top:0">Mit Schlüssel geht alles mit einem Klick, ohne dass GitHub sich öffnet. Der Schlüssel bleibt nur auf diesem Gerät.</p>
+   <ol class="hint" style="padding-left:18px;margin:0 0 8px">
+    <li><a id="keyLink" target="_blank" rel="noopener">Schlüssel bei GitHub anlegen</a></li>
+    <li>Name: „Touren“, Ablauf: 1 Jahr (oder kein Ablauf)</li>
+    <li>Repository access: „Only select repositories“ → <b>touren</b></li>
+    <li>Permissions: <b>Issues</b> → „Read and write“</li>
+    <li>„Generate token“ klicken, Schlüssel kopieren und hier einfügen</li>
+   </ol>
+   <form id="keyForm" class="row"><input id="keyIn" type="password" autocomplete="off" placeholder="github_pat_…" style="flex:1 1 200px"><button class="pri">Speichern</button></form>
+   <button id="keyDel" type="button" style="margin-top:8px">Schlüssel von diesem Gerät entfernen</button>
+  </details>
  </div>
 
  <div class="card hide" id="tourCard">
@@ -181,7 +193,7 @@ function renderList(){
   const x=document.createElement('button');x.className='ed del';x.type='button';x.textContent='✕';x.title='Tour löschen';x.setAttribute('aria-label','„'+t.name+'“ löschen');
   x.addEventListener('click',()=>delTour(t));li.append(a,x);ul.append(li)}
 }
-function delTour(t){if(confirm('„'+t.name+'“ für alle löschen?')){sendJob('Löschen '+t.id+' – '+t.name,'Tour löschen: '+t.name);say('GitHub geöffnet: dort auf „Create“ tippen. Danach verschwindet die Tour.')}}
+function delTour(t){if(confirm('„'+t.name+'“ für alle löschen?')){sendJob('Löschen '+t.id+' – '+t.name,'Tour löschen: '+t.name)}}
 
 /* ---------- Google Maps: jede Etappe ab dem eigenen Standort ---------- */
 const place=s=>s.lat!=null?s.lat+','+s.lon:s.name;
@@ -267,18 +279,44 @@ if(qs.has('bearbeiten')||qs.has('ansehen'))history.replaceState(null,'',location
 const editing=localStorage.getItem('touren-edit')==='1';
 document.body.classList.toggle('edit',editing);
 const REPO=location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]+'/'+(location.pathname.split('/')[1]||'touren'):'Jungeleute/touren';
-function sendJob(title,body){
+const KEY='touren-key',getKey=()=>localStorage.getItem(KEY)||'';
+function openIssuePage(title,body,keep){
  window.open('https://github.com/'+REPO+'/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body),'_blank','noopener');
- watchJobs(true);
+ if(!keep)say('GitHub geöffnet: dort unten auf „Erstellen“ / „Create“ tippen.');
 }
+async function sendJob(title,body){
+ const k=getKey();
+ if(!k){openIssuePage(title,body);watchJobs(true);return}
+ say('Wird gesendet …');
+ try{
+  const r=await fetch('https://api.github.com/repos/'+REPO+'/issues',{method:'POST',headers:{'Authorization':'Bearer '+k,'Accept':'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify({title,body})});
+  if(r.ok){say('Gesendet ✓ In ein paar Minuten (meist unter 10) ist es hier sichtbar.');watchJobs(true);return}
+  if(r.status===401||r.status===403||r.status===404){say('Der Schlüssel funktioniert nicht (abgelaufen oder ohne „Issues“-Recht). Ich öffne stattdessen GitHub.',true);$('keyBox').open=true}
+  else say('GitHub antwortet nicht ('+r.status+'). Ich öffne stattdessen GitHub.',true);
+ }catch{say('Keine Verbindung zu GitHub. Ich öffne stattdessen GitHub.',true)}
+ openIssuePage(title,body,true);watchJobs(true);
+}
+function renderKey(){const has=!!getKey();
+ $('keySum').textContent=has?'Ein-Klick-Schlüssel ✓ eingerichtet':'Ein-Klick-Schlüssel einrichten (empfohlen)';
+ $('keyDel').classList.toggle('hide',!has);$('keyForm').classList.toggle('hide',has);
+ $('sendHint').textContent=has?'Tippe auf „Importieren“, fertig. Nach ein paar Minuten (meist unter 10) erscheint die Tour hier von selbst.':'Ohne Schlüssel öffnet sich danach GitHub: dort einmal auf „Erstellen“ tippen. Nach ein paar Minuten erscheint die Tour hier von selbst.'}
+$('keyLink').href='https://github.com/settings/personal-access-tokens/new?name=Touren&description='+encodeURIComponent('Ein-Klick-Import für die Touren-Seite')+'&target_name='+REPO.split('/')[0]+'&expires_in=365&issues=write';
+$('keyForm').addEventListener('submit',async e=>{e.preventDefault();const k=$('keyIn').value.trim();if(!k)return;
+ say('Schlüssel wird geprüft …');
+ try{const r=await fetch('https://api.github.com/repos/'+REPO,{headers:{'Authorization':'Bearer '+k,'Accept':'application/vnd.github+json'}});
+  if(!r.ok){say('Dieser Schlüssel passt nicht zum Projekt „touren“. Bitte bei „Repository access“ touren auswählen.',true);return}
+ }catch{say('Keine Verbindung zu GitHub, bitte später nochmal.',true);return}
+ localStorage.setItem(KEY,k);$('keyIn').value='';$('keyBox').open=false;renderKey();say('Schlüssel gespeichert ✓ Ab jetzt reicht ein Klick.')});
+$('keyDel').addEventListener('click',()=>{if(confirm('Schlüssel von diesem Gerät entfernen?')){localStorage.removeItem(KEY);renderKey();say('Schlüssel entfernt.')}});
+renderKey();
 $('tourForm').addEventListener('submit',e=>{e.preventDefault();const u=$('tourUrl').value.trim();
  if(!/calimoto\.com\//.test(u)){say('Das ist kein Calimoto-Link.',true);return}
- sendJob('Neue Tour',u);$('tourUrl').value='';say('GitHub geöffnet: dort auf „Create“ tippen.')});
+ sendJob('Neue Tour',u);$('tourUrl').value=''});
 $('stopForm').addEventListener('submit',e=>{e.preventDefault();const t=tour();if(!t)return;
  const lines=$('stopIn').value.split('\n').map(s=>s.trim()).filter(Boolean),nm=$('stopName').value.trim().replace(/\|/g,'');
  if(!lines.length)return;
  sendJob('Stopp '+t.id+' – '+t.name,(nm&&lines.length===1?nm+' | ':'')+lines.join('\n'));
- $('stopIn').value='';$('stopName').value='';say('GitHub geöffnet: dort auf „Create“ tippen.')});
+ $('stopIn').value='';$('stopName').value=''});
 $('delBtn').addEventListener('click',()=>{const t=tour();if(t)delTour(t)});
 
 // laufende Importe anzeigen; wenn einer fertig ist, Touren neu laden

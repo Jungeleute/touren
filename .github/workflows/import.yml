@@ -3,6 +3,7 @@ name: Touren-Import
 on:
   issues:
     types: [opened, reopened]
+  workflow_dispatch:
 permissions:
   contents: write
   issues: write

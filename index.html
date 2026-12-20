@@ -56,7 +56,9 @@ textarea{resize:vertical}.field{display:grid;gap:8px}.field .row input{width:aut
 .job a{color:var(--red);font-weight:600}
 .hide{display:none!important}
 .fab{position:absolute;right:12px;z-index:500;width:48px;height:48px;padding:0;border-radius:50%;box-shadow:0 2px 8px #0004;font-size:20px}
-#locBtn{bottom:calc(24px + env(safe-area-inset-bottom))}#layerBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
+#layerBtn{bottom:calc(24px + env(safe-area-inset-bottom))}
+/* Standort-Knopf und Fahrmodus werden nicht gebraucht */
+#locBtn,#rideBtn,#rideBox,#offWarn{display:none!important}
 #locBtn.on{background:var(--gps);color:#fff;border-color:var(--gps)}
 .leaflet-container{font-family:Barlow,sans-serif}
 .grab{display:none}

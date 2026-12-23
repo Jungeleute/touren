@@ -76,7 +76,6 @@ textarea{resize:vertical}.field{display:grid;gap:8px}.field .row input{width:aut
  <button class="grab" id="grab" aria-label="Bereich ein- oder ausklappen"></button>
  <div class="full">
   <h1>Motorradtouren</h1>
-  <p class="hint" style="margin:4px 0 0">Tour wählen, Strecke ansehen, losfahren. Navigiert wird mit Google Maps, Etappe für Etappe ab deinem Standort.</p>
   <div class="status" id="status">Touren werden geladen …</div>
  </div>
 
@@ -117,7 +116,6 @@ textarea{resize:vertical}.field{display:grid;gap:8px}.field .row input{width:aut
   <p class="hint hide" id="gmHint"></p>
   <h3 class="legsTitle">Etappen in Google Maps</h3>
   <div class="legs" id="legs"></div>
-  <p class="hint full" style="margin-top:6px">Jede Etappe startet an deinem aktuellen Standort. Am Ende einer Etappe einfach die nächste antippen.</p>
   <div class="ed full">
    <h3 class="legsTitle">Zwischenstopp hinzufügen</h3>
    <form id="stopForm" class="field">
@@ -126,13 +124,12 @@ textarea{resize:vertical}.field{display:grid;gap:8px}.field .row input{width:aut
    </form>
    <p class="hint">Ich baue den Stopp dort in die Route ein, wo der Umweg am kleinsten ist.</p>
   </div>
-  <div class="row full" style="margin-top:6px"><button id="gpxBtn">GPX speichern</button><button id="shareBtn">Link zur Tour kopieren</button><a class="btn" id="srcBtn" target="_blank" rel="noopener">Original</a><button class="ed" id="delBtn">Tour löschen</button></div>
+  <div class="row full ed" style="margin-top:6px"><button class="ed" id="delBtn">Tour löschen</button></div>
  </div>
 
  <div class="full">
   <h2 style="margin-top:20px">Alle Touren</h2>
   <ul class="tours" id="tours"></ul>
-  <p class="hint">Tipp: Seite zum Startbildschirm hinzufügen. In Google Maps „Autobahnen vermeiden“ einschalten.</p>
  </div>
 </aside>
 <div id="mapwrap">
@@ -179,7 +176,6 @@ function showTour(fit){
  const extras=t.stops.filter(s=>s.extra).length;if(extras)m.push(['Zwischenstopps',extras]);
  $('meta').replaceChildren(...m.map(([k,v])=>{const s=document.createElement('span');s.append(k?k+' ':'');const b=document.createElement('b');b.textContent=v;s.append(b);return s}));
  $('desc').textContent=t.beschreibung||'';
- $('srcBtn').classList.toggle('hide',!/^https:\/\//.test(t.quelle||''));if(t.quelle)$('srcBtn').href=t.quelle;
  L.polyline(t.pts,{color:'#fff',weight:9,opacity:.85}).addTo(tourLayer);
  L.polyline(t.pts,{color:'#d7261e',weight:5,opacity:.95}).addTo(tourLayer);
  t.stops.forEach((s,i)=>{if(!s.lat)return;const end=i===0||i===t.stops.length-1;
@@ -256,22 +252,6 @@ $('locBtn').addEventListener('click',()=>{follow=true;startGps();if(me)map.setVi
 map.on('dragstart',()=>{follow=false});
 document.addEventListener('visibilitychange',async()=>{if(riding&&document.visibilityState==='visible'){try{wake=await navigator.wakeLock?.request('screen')}catch{}}});
 $('grab').addEventListener('click',()=>{$('side').classList.toggle('min');setTimeout(()=>map.invalidateSize(),50)});
-
-/* ---------- GPX & Teilen ---------- */
-$('gpxBtn').addEventListener('click',()=>{
- const t=tour();if(!t)return;const x=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
- const g='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Motorradtouren" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>'+x(t.name)+'</name></metadata>\n'+
-  t.stops.filter(s=>s.lat).map(s=>'<wpt lat="'+s.lat+'" lon="'+s.lon+'"><name>'+x(s.name)+'</name></wpt>').join('\n')+
-  '\n<trk><name>'+x(t.name)+'</name><trkseg>\n'+t.pts.map(p=>'<trkpt lat="'+p[0]+'" lon="'+p[1]+'"/>').join('\n')+'\n</trkseg></trk>\n</gpx>\n';
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([g],{type:'application/gpx+xml'}));
- a.download=(t.name.replace(/[^\wäöüÄÖÜß -]+/g,'').trim().replace(/\s+/g,'-')||'tour')+'.gpx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
-});
-$('shareBtn').addEventListener('click',async()=>{
- const t=tour();if(!t)return;const url=location.href.split('#')[0]+'#'+t.id;
- try{if(navigator.share){await navigator.share({title:t.name,url});return}await navigator.clipboard.writeText(url);$('shareBtn').textContent='Link kopiert ✓'}
- catch{$('shareBtn').textContent=url}
- setTimeout(()=>$('shareBtn').textContent='Link zur Tour kopieren',3000);
-});
 
 /* ---------- Bearbeiten (nur auf Geräten, die einmal ?bearbeiten geöffnet haben) ---------- */
 const qs=new URLSearchParams(location.search);

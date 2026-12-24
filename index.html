@@ -11,150 +11,244 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1d2327;--mute:#5d666b;--line:#ddd6c8;--blue:#12506b;--red:#d7261e;--gps:#1a73e8;--stop:#e8a400}
-@media(prefers-color-scheme:dark){:root{--bg:#13181b;--card:#1b2226;--ink:#eef1f2;--mute:#9aa6ac;--line:#2c363b;--blue:#6fb3d2}}
+:root{color-scheme:light dark;--bg:#f4f1ea;--card:#fffdf8;--ink:#1d2327;--mute:#5d666b;--line:#ddd6c8;--blue:#12506b;--blueBg:#12506b;--red:#d7261e;--stop:#e8a400}
+@media(prefers-color-scheme:dark){:root{--bg:#13181b;--card:#1b2226;--ink:#eef1f2;--mute:#9aa6ac;--line:#2c363b;--blue:#6fb3d2;--blueBg:#1f6a8b;--red:#ef5a50}}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;display:grid;grid-template-columns:400px minmax(0,1fr);overflow:hidden}
-h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
-h1{font-size:28px}h2{font-size:24px}
-#side{overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-right:1px solid var(--line);background:var(--bg)}
-#mapwrap{position:relative;height:100%}#map{height:100%;background:#e8e2d4}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:28px}h2{font-size:24px}h3{font-size:18px;margin:16px 0 8px}
 button,.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
-button:focus-visible,.btn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.pri{background:var(--blue);border-color:var(--blue);color:#fff}
-.go{background:var(--red);border-color:var(--red);color:#fff;font:700 20px "Barlow Condensed",sans-serif;min-height:56px;width:100%}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.pri{background:var(--blueBg);border-color:var(--blueBg);color:#fff}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
-.status{color:var(--mute);min-height:1.2em;font-size:15px}.status.err{color:var(--red)}
-.meta{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--mute);margin:6px 0}.meta b{color:var(--ink);white-space:nowrap}
-.desc{color:var(--mute);font-size:15px;margin:0 0 8px}
-.ride{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
-.ride div{background:var(--bg);border-radius:10px;padding:8px;text-align:center}
-.ride b{display:block;font:700 24px "Barlow Condensed",sans-serif}.ride small{color:var(--mute)}
-.warn{background:var(--red);color:#fff;border-radius:10px;padding:8px 12px;margin-top:8px;font-weight:600}
-.tours{list-style:none;margin:8px 0 0;padding:0}
-.tours li{border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
-.tours a{display:block;flex:1;padding:8px 0;color:var(--ink);text-decoration:none;min-height:44px}
-.tours .del{width:44px;padding:0;flex:none;color:var(--red);font-size:18px;background:transparent}
-.tours .del:hover{background:var(--red);color:#fff;border-color:var(--red)}
-.tours li.on b{color:var(--red)}.tours small{display:block;color:var(--mute)}
-details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
-.legsTitle{font:700 18px "Barlow Condensed",sans-serif;margin:14px 0 8px}
-.legs{display:grid;gap:8px}
-.legs a{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;padding:8px 14px;min-height:56px;height:auto;background:var(--red);border-color:var(--red);color:#fff}
-.legs a b{font:700 20px "Barlow Condensed",sans-serif}.legs a span{font:500 14px Barlow,sans-serif;opacity:.92}
-.legs a.now{outline:3px solid var(--gps);outline-offset:2px}
-.stops{list-style:none;margin:0;padding:0;font-size:15px}
-.stops li{display:flex;gap:8px;align-items:center;padding:3px 0}
-.dot{width:12px;height:12px;border-radius:50%;background:var(--blue);flex:none}.dot.x{background:var(--stop)}.dot.e{background:var(--red)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:16px}
 .hint{color:var(--mute);font-size:14px}
-body:not(.edit) .ed{display:none!important}
-input,textarea{font:16px Barlow,sans-serif;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
-textarea{resize:vertical}.field{display:grid;gap:8px}.field .row input{width:auto}
-.job{display:flex;gap:8px;align-items:center;font-size:15px;padding:6px 0;border-top:1px solid var(--line)}
-.job a{color:var(--red);font-weight:600}
 .hide{display:none!important}
+body:not(.edit) .ed{display:none!important}
+input,textarea,select{font:16px Barlow,sans-serif;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+textarea{resize:vertical}.field{display:grid;gap:8px}.field .row input{width:auto}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+
+/* Seitenleiste: Kopf mit Reitern bleibt stehen, nur der Inhalt scrollt */
+#side{display:flex;flex-direction:column;height:100%;overflow:hidden;border-right:1px solid var(--line);background:var(--bg)}
+#head{padding:16px 16px 12px;border-bottom:1px solid var(--line)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.tabs button[aria-selected=true]{background:var(--blueBg);border-color:var(--blueBg);color:#fff}
+.tabs button:disabled{opacity:.5;cursor:default}
+#pane{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 16px calc(20px + env(safe-area-inset-bottom))}
+#saveBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card)}
+#saveBar b{flex:1 1 100%;font-size:15px}#saveBar .pri{flex:1}
+.status{color:var(--mute);font-size:15px;margin-bottom:8px}.status:empty{display:none}.status.err{color:var(--red)}
+.job{display:flex;gap:8px;align-items:center;font-size:15px;padding:6px 0;border-bottom:1px solid var(--line)}
+.job a{color:var(--red);font-weight:600}
+.meta{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--mute);margin:6px 0}.meta b{color:var(--ink);white-space:nowrap}
+.desc{color:var(--mute);font-size:15px;margin:0 0 8px}.desc:empty{display:none}
+
+.tours{list-style:none;margin:0;padding:0}
+.tours li{border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.tours a{display:block;flex:1;padding:10px 0;color:var(--ink);text-decoration:none;min-height:44px}
+.tours li.on b{color:var(--red)}.tours small{display:block;color:var(--mute)}
+.x{width:44px;padding:0;flex:none;color:var(--red);font-size:18px;background:transparent}
+.x:hover{background:var(--red);color:#fff;border-color:var(--red)}
+
+/* Etappen: --c ist die Farbe der Etappe, auf der Karte dieselbe */
+#legs{display:grid;gap:8px}
+.leg{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;text-align:left;padding:8px 14px;min-height:56px;width:100%;background:var(--c);border-color:var(--c);color:#fff}
+.leg b{font:700 20px "Barlow Condensed",sans-serif}.leg span{font:500 14px/1.3 Barlow,sans-serif}
+.stage{border-radius:10px}
+.stage .leg{position:relative;padding-right:40px}
+.stage .leg::after{content:"▾";position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:20px}
+.stage.open .leg::after{content:"▴"}
+.stage .in{display:none;border:1px solid var(--c);border-top:0;border-radius:0 0 10px 10px;background:var(--card);padding:10px}
+.stage.open .in{display:block}.stage.open .leg{border-radius:10px 10px 0 0}
+.stage .in .btn{width:100%;margin-bottom:6px}
+.stops{list-style:none;margin:0;padding:0;font-size:15px}
+.stops li{display:flex;gap:10px;align-items:center;min-height:32px;padding:2px 4px;position:relative}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.stops li.extra{background:var(--bg);border:1px solid var(--stop);border-radius:10px;margin:4px 0;padding:0;gap:0;cursor:grab;user-select:none;-webkit-user-select:none;flex-wrap:wrap}
+.stops li.extra .nm{flex:1;font-weight:600;padding:6px 4px;overflow-wrap:anywhere}
+.stops li.extra .x{border:0}
+.grip{width:44px;height:44px;display:grid;place-items:center;font-size:20px;color:var(--mute);touch-action:none;flex:none;cursor:grab}
+.stops li.extra select{flex:1 1 100%;margin:0 8px 8px}
+#offenBox{border:2px dashed var(--stop);border-radius:12px;padding:10px;margin-top:16px}
+#offenBox h3{margin:0 0 4px}#offenBox .hint{margin:0}
+/* Ziehen */
+body.dragging,body.dragging *{cursor:grabbing!important}
+body.dragging .src{opacity:.35}
+.stops li.dropb::before,.stops li.dropa::after{content:"";position:absolute;left:0;right:0;height:4px;border-radius:2px;background:var(--stop)}
+.stops li.dropb::before{top:-4px}.stops li.dropa::after{bottom:-4px}
+.stage.over,#offenBox.over{outline:4px solid var(--stop);outline-offset:1px}
+#ghost{position:fixed;left:0;top:0;z-index:2000;pointer-events:none;background:var(--stop);color:#1d2327;font-weight:600;padding:8px 14px;border-radius:10px;box-shadow:0 4px 14px #0006;max-width:240px}
+.flash{animation:flash 1.6s}@keyframes flash{0%,60%{background:var(--stop);color:#1d2327}}
+
+#mapwrap{position:relative;height:100%}#map{height:100%;background:#e8e2d4}
 .fab{position:absolute;right:12px;z-index:500;width:48px;height:48px;padding:0;border-radius:50%;box-shadow:0 2px 8px #0004;font-size:20px}
 #layerBtn{bottom:calc(24px + env(safe-area-inset-bottom))}
-/* Standort-Knopf und Fahrmodus werden nicht gebraucht */
-#locBtn,#rideBtn,#rideBox,#offWarn{display:none!important}
-#locBtn.on{background:var(--gps);color:#fff;border-color:var(--gps)}
 .leaflet-container{font-family:Barlow,sans-serif}
-.grab{display:none}
+.num{display:grid;place-items:center;border:2px solid #fff;border-radius:13px;color:#fff;font:700 15px "Barlow Condensed",sans-serif;box-shadow:0 1px 4px #0006}
+#grab{display:none}
 @media(max-width:800px){
  body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
  #mapwrap{grid-row:1}
- #side{grid-row:2;max-height:52vh;border-right:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -4px 16px #0002}
- #side.min{max-height:58vh}#side.min .full{display:none}
- .grab{display:block;width:44px;height:5px;border-radius:3px;background:var(--line);margin:-6px auto 8px;border:0;padding:0;min-height:5px}
+ #side{grid-row:2;height:56vh;height:56dvh;border-right:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -4px 16px #0002}
+ #side.min{height:auto}#side.min #pane,#side.min #saveBar{display:none}
+ #head{padding:0 16px 10px}h1{font-size:22px}.tabs{margin-top:8px}
+ #grab{display:grid;place-items:center;width:100%;min-height:22px;border:0;padding:0;background:none}
+ #grab::before{content:"";width:44px;height:5px;border-radius:3px;background:var(--mute);opacity:.5}
+ /* rechts bleibt ein freier Streifen zum Scrollen */
+ #legs,#offenBox{width:76%}
+ #saveBar b{display:none}
 }
 </style>
 </head>
 <body>
 <aside id="side">
- <button class="grab" id="grab" aria-label="Bereich ein- oder ausklappen"></button>
- <div class="full">
+ <div id="head">
+  <button id="grab" aria-label="Bereich ein- oder ausklappen"></button>
   <h1>Motorradtouren</h1>
-  <div class="status" id="status">Touren werden geladen …</div>
- </div>
-
- <div class="card ed full" id="addCard">
-  <h2>Neue Tour</h2>
-  <form id="tourForm" class="row" style="margin-top:8px">
-   <input id="tourUrl" type="url" required placeholder="Calimoto-Link einfügen" style="flex:1 1 200px">
-   <button class="pri">Importieren</button>
-  </form>
-  <p class="hint" id="sendHint"></p>
-  <div id="jobs"></div>
-  <details id="keyBox" style="margin-top:6px"><summary id="keySum">Ein-Klick-Schlüssel</summary>
-   <p class="hint" style="margin-top:0">Mit Schlüssel geht alles mit einem Klick, ohne dass GitHub sich öffnet. Der Schlüssel bleibt nur auf diesem Gerät.</p>
-   <ol class="hint" style="padding-left:18px;margin:0 0 8px">
-    <li><a id="keyLink" target="_blank" rel="noopener">Schlüssel bei GitHub anlegen</a></li>
-    <li>Name: „Touren“, Ablauf: 1 Jahr (oder kein Ablauf)</li>
-    <li>Repository access: „Only select repositories“ → <b>touren</b></li>
-    <li>Permissions: <b>Issues</b> → „Read and write“</li>
-    <li>„Generate token“ klicken, Schlüssel kopieren und hier einfügen</li>
-   </ol>
-   <form id="keyForm" class="row"><input id="keyIn" type="password" autocomplete="off" placeholder="github_pat_…" style="flex:1 1 200px"><button class="pri">Speichern</button></form>
-   <button id="keyDel" type="button" style="margin-top:8px">Schlüssel von diesem Gerät entfernen</button>
-  </details>
- </div>
-
- <div class="card hide" id="tourCard">
-  <h2 id="tname"></h2>
-  <div class="meta" id="meta"></div>
-  <p class="desc full" id="desc"></p>
-  <div class="ride hide" id="rideBox">
-   <div><b id="rDone">–</b><small>km gefahren</small></div>
-   <div><b id="rLeft">–</b><small>km übrig</small></div>
-   <div><b id="rOff">–</b><small>m neben Route</small></div>
+  <div class="tabs" role="tablist">
+   <button id="tabTouren" role="tab" aria-controls="pTouren" aria-selected="true">Touren</button>
+   <button id="tabDetails" role="tab" aria-controls="pDetails" aria-selected="false" disabled>Details</button>
   </div>
-  <div class="warn hide" id="offWarn">Du bist abseits der Route.</div>
-  <button class="pri" id="rideBtn" style="width:100%;margin-top:10px">▶ Fahren (GPS)</button>
-  <a class="btn go hide" id="gmBtn" target="_blank" rel="noopener" style="margin-top:10px">Google Maps ab hier ▸</a>
-  <p class="hint hide" id="gmHint"></p>
-  <h3 class="legsTitle">Etappen in Google Maps</h3>
-  <div class="legs" id="legs"></div>
-  <div class="ed full">
-   <h3 class="legsTitle">Zwischenstopp hinzufügen</h3>
-   <form id="stopForm" class="field">
-    <textarea id="stopIn" rows="2" required placeholder="Google-Maps-Link oder Ort (mehrere: einer pro Zeile)"></textarea>
-    <div class="row"><input id="stopName" placeholder="Name, z. B. Tanken (optional)" style="flex:1"><button class="pri">Hinzufügen</button></div>
-   </form>
-   <p class="hint">Ich baue den Stopp dort in die Route ein, wo der Umweg am kleinsten ist.</p>
-  </div>
-  <div class="row full ed" style="margin-top:6px"><button class="ed" id="delBtn">Tour löschen</button></div>
  </div>
+ <div id="pane">
+  <div class="status" id="status" role="status">Touren werden geladen …</div>
+  <div class="ed" id="jobs"></div>
 
- <div class="full">
-  <h2 style="margin-top:20px">Alle Touren</h2>
-  <ul class="tours" id="tours"></ul>
+  <section id="pTouren" role="tabpanel" aria-labelledby="tabTouren">
+   <ul class="tours" id="tours"></ul>
+   <div class="card ed">
+    <h2>Neue Tour</h2>
+    <form id="tourForm" class="row" style="margin-top:8px">
+     <input id="tourUrl" type="url" required placeholder="Calimoto-Link einfügen" aria-label="Calimoto-Link" style="flex:1 1 200px">
+     <button class="pri">Importieren</button>
+    </form>
+    <p class="hint" id="sendHint"></p>
+    <details id="keyBox" style="margin-top:6px"><summary id="keySum">Ein-Klick-Schlüssel</summary>
+     <p class="hint" style="margin-top:0">Mit Schlüssel geht alles mit einem Klick, ohne dass GitHub sich öffnet. Der Schlüssel bleibt nur auf diesem Gerät.</p>
+     <ol class="hint" style="padding-left:18px;margin:0 0 8px">
+      <li><a id="keyLink" target="_blank" rel="noopener">Schlüssel bei GitHub anlegen</a></li>
+      <li>Name: „Touren“, Ablauf: 1 Jahr (oder kein Ablauf)</li>
+      <li>Repository access: „Only select repositories“ → <b>touren</b></li>
+      <li>Permissions: <b>Issues</b> → „Read and write“</li>
+      <li>„Generate token“ klicken, Schlüssel kopieren und hier einfügen</li>
+     </ol>
+     <form id="keyForm" class="row"><input id="keyIn" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Schlüssel" style="flex:1 1 200px"><button class="pri">Speichern</button></form>
+     <button id="keyDel" type="button" style="margin-top:8px">Schlüssel von diesem Gerät entfernen</button>
+    </details>
+   </div>
+  </section>
+
+  <section id="pDetails" class="hide" role="tabpanel" aria-labelledby="tabDetails">
+   <h2 id="tname"></h2>
+   <div class="meta" id="meta"></div>
+   <p class="desc" id="desc"></p>
+   <h3 id="legsTitle">Etappen in Google Maps</h3>
+   <div id="legs"></div>
+   <div id="offenBox" class="ed">
+    <h3>Noch nicht zugeordnet</h3>
+    <p class="hint" id="offenHint"></p>
+    <ul class="stops" id="offen"></ul>
+   </div>
+   <div class="card ed">
+    <h2>Zwischenstopp hinzufügen</h2>
+    <form id="stopForm" class="field" style="margin-top:8px">
+     <textarea id="stopIn" rows="2" required placeholder="Google-Maps-Link oder Ort (mehrere: einer pro Zeile)" aria-label="Google-Maps-Link oder Ort"></textarea>
+     <div class="row"><input id="stopName" placeholder="Name, z. B. Tanken (optional)" aria-label="Name" style="flex:1"><button class="pri">Hinzufügen</button></div>
+    </form>
+   </div>
+   <button class="ed" id="delBtn" style="margin-top:16px">Tour löschen</button>
+  </section>
  </div>
+ <div id="saveBar" class="hide"><b>Änderungen noch nicht gespeichert</b><button class="pri" id="saveBtn">Änderungen speichern</button><button id="undoBtn">Verwerfen</button></div>
 </aside>
 <div id="mapwrap">
  <div id="map"></div>
  <button class="fab" id="layerBtn" aria-label="Kartenart wechseln" title="Karte / Satellit">◩</button>
- <button class="fab" id="locBtn" aria-label="Meinen Standort zeigen" title="Mein Standort">◎</button>
 </div>
-
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
-const PER_LEG=10;
+const el=(tag,props,...kids)=>{const e=Object.assign(document.createElement(tag),props||{});e.append(...kids.filter(k=>k!=null));return e};
 const say=(m,err)=>{const s=$('status');s.textContent=m||'';s.classList.toggle('err',!!err)};
+const PER_LEG=10; // Google Maps: höchstens 9 Zwischenziele + Ziel
+const COLORS=['#d7261e','#7a1526','#c94a0e','#a3195b','#8a3b12']; // Rottöne, Nachbarn gut unterscheidbar
+const color=k=>COLORS[k%COLORS.length];
 let tours=[],cur=null;
 const tour=()=>tours.find(t=>t.id===cur)||null;
+
+/* ---------- Bearbeiten (nur auf Geräten, die einmal ?bearbeiten geöffnet haben) ---------- */
+const qs=new URLSearchParams(location.search);
+if(qs.has('bearbeiten'))localStorage.setItem('touren-edit','1');
+if(qs.has('ansehen'))localStorage.removeItem('touren-edit');
+if(qs.has('bearbeiten')||qs.has('ansehen'))history.replaceState(null,'',location.pathname+location.hash);
+const editing=localStorage.getItem('touren-edit')==='1';
+document.body.classList.toggle('edit',editing);
 
 /* ---------- Geometrie ---------- */
 const R=6371000,rad=Math.PI/180;
 function hav(a,b){const dLa=(b[0]-a[0])*rad,dLo=(b[1]-a[1])*rad,h=Math.sin(dLa/2)**2+Math.cos(a[0]*rad)*Math.cos(b[0]*rad)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const dist=(a,b)=>hav([a.lat,a.lon],[b.lat,b.lon]);
 function decode(str){const p=[];let i=0,la=0,lo=0;while(i<str.length){for(const k of[0,1]){let r=0,sh=0,b;do{b=str.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);const d=r&1?~(r>>1):r>>1;if(k)lo+=d;else la+=d}p.push([la/1e5,lo/1e5])}return p}
 function prep(t){
- t.pts=t.track?decode(t.track):t.stops.filter(s=>s.lat).map(s=>[s.lat,s.lon]);
+ t.pts=t.track?decode(t.track):t.stops.filter(s=>s.lat!=null).map(s=>[s.lat,s.lon]);
  t.cum=[0];for(let i=1;i<t.pts.length;i++)t.cum.push(t.cum[i-1]+hav(t.pts[i-1],t.pts[i]));
- return t;
+ t.base={stops:t.stops,offen:t.offen||[]};
+ return arrange(t);
+}
+// So wenige Etappen wie nötig, Punkte gleichmäßig verteilt (keine winzige Restetappe am Ende)
+const legCount=n=>Math.ceil(n/PER_LEG);
+const legStart=(k,n)=>{const c=legCount(n),b=Math.floor(n/c),r=n%c;return k*b+Math.min(k,r)};
+const legAt=(i,n)=>{let k=0;while(legStart(k+1,n)<=i)k++;return k};
+const legsOf=t=>{const n=t.stops.length;return Array.from({length:legCount(n)},(_,k)=>t.stops.slice(legStart(k,n),legStart(k+1,n)))};
+// Welches Stück der Strecke gehört zu welcher Etappe? Grenze = letzter Streckenpunkt der Etappe.
+function segments(t){
+ const n=t.pts.length,total=t.cum[n-1]||0,legs=legsOf(t),route=t.stops.filter(s=>!s.extra),max=route.length?route[route.length-1].km:0;
+ const f=max?total/(max*1000):1,win=Math.max(8000,total*.03);let prev=0;
+ return legs.map((part,k)=>{
+  let end=prev;
+  if(k===legs.length-1)end=n-1;
+  else{const r=part.filter(s=>!s.extra&&s.lat!=null).pop();
+   if(r){const at=r.km!=null?r.km*1000*f:null;let best=Infinity;
+    for(let i=prev;i<n;i++){if(at!=null){if(t.cum[i]<at-win)continue;if(t.cum[i]>at+win)break}
+     const d=hav(t.pts[i],[r.lat,r.lon]);if(d<best){best=d;end=i}}}}
+  const seg=[prev,end];prev=end;return seg});
+}
+
+/* ---------- Anordnung der Zwischenstopps ----------
+   Ein Entwurf ist ein Plan {stopps:[{key,nach}],offen:[key],weg:[key]}; "nach" = Streckenpunkte davor.
+   tools/touren.ps1 (Set-Anordnung) wendet denselben Plan mit denselben Regeln an. */
+const DRAFTS='touren-entwurf';
+let drafts={};try{drafts=JSON.parse(localStorage.getItem(DRAFTS))||{}}catch{}
+const saveDrafts=()=>localStorage.setItem(DRAFTS,JSON.stringify(drafts));
+const coordKey=s=>+(+s.lat).toFixed(5)+','+ +(+s.lon).toFixed(5);
+const keyOf=s=>s.sid||coordKey(s);
+function planOf(stops,offen,weg){const stopps=[];let n=0;for(const s of stops)if(s.extra)stopps.push({key:keyOf(s),nach:n});else n++;return{stopps,offen:offen.map(keyOf),weg:weg||[]}}
+function applyPlan(base,plan){
+ const route=base.stops.filter(s=>!s.extra),pool=[];let n=0;
+ for(const s of base.stops)if(s.extra)pool.push({s,nach:n});else n++;
+ for(const s of base.offen)pool.push({s,nach:null});
+ const take=key=>{const i=pool.findIndex(p=>p.s.sid===key||coordKey(p.s)===key);return i<0?null:pool.splice(i,1)[0]};
+ const buckets=Array.from({length:route.length+1},()=>[]),offen=[];
+ for(const k of plan.weg)take(k);
+ for(const e of plan.stopps){const p=take(e.key);if(p)buckets[Math.max(0,Math.min(route.length,e.nach))].push(p.s)}
+ for(const k of plan.offen){const p=take(k);if(p)offen.push(p.s)}
+ for(const p of pool)if(p.nach==null)offen.push(p.s);else buckets[p.nach].push(p.s);
+ const stops=[...buckets[0]];route.forEach((s,i)=>stops.push(s,...buckets[i+1]));
+ return{stops,offen};
+}
+const sig=a=>{let n=0;const r=[];for(const s of a.stops)if(s.extra)r.push(coordKey(s)+'@'+n);else n++;return r.join('|')+'#'+a.offen.map(coordKey).sort().join('|')};
+function arrange(t){
+ const d=editing&&drafts[t.id];let a=t.base;
+ if(d){a=applyPlan(t.base,d.plan);
+  if(sig(a)===sig(t.base)){delete drafts[t.id];saveDrafts();a=t.base}            // schon übernommen oder rückgängig gemacht
+  else if(d.sent&&Date.now()-d.sent>36e5){d.sent=0;saveDrafts()}}                 // nie angekommen: wieder zum Speichern anbieten
+ t.stops=a.stops;t.offen=a.offen;return t;
+}
+function setDraft(t,stops,offen,weg){
+ drafts[t.id]={plan:planOf(stops,offen,[...(drafts[t.id]?.plan.weg||[]),...(weg||[])]),sent:0};saveDrafts();arrange(t);
 }
 
 /* ---------- Karte ---------- */
@@ -167,33 +261,59 @@ const layers=[
 let layerIdx=0;layers[0].addTo(map);
 $('layerBtn').addEventListener('click',()=>{map.removeLayer(layers[layerIdx]);layerIdx=(layerIdx+1)%2;layers[layerIdx].addTo(map)});
 const tourLayer=L.layerGroup().addTo(map);
+let segs=[];
+function badge(p,text,c,w){L.marker(p,{icon:L.divIcon({className:'',html:'<div class="num" style="background:'+c+';width:'+w+'px;height:26px">'+text+'</div>',iconSize:[w,26],iconAnchor:[w/2,13]}),interactive:false,keyboard:false}).addTo(tourLayer)}
+function drawMap(t){
+ tourLayer.clearLayers();segs=segments(t);
+ L.polyline(t.pts,{color:'#fff',weight:9,opacity:.85}).addTo(tourLayer);
+ segs.forEach(([a,b],k)=>{if(b>a)L.polyline(t.pts.slice(a,b+1),{color:color(k),weight:5}).bindTooltip('Etappe '+(k+1),{sticky:true}).addTo(tourLayer)});
+ t.stops.forEach(s=>{if(s.lat==null||(!s.extra&&!editing))return;
+  L.circleMarker([s.lat,s.lon],s.extra?{radius:8,color:"#fff",weight:2,fillColor:"#e8a400",fillOpacity:1}:{radius:2,weight:0,fillColor:"#fff",fillOpacity:.9}).bindTooltip(s.name,{permanent:!!s.extra,direction:'right'}).addTo(tourLayer)});
+ if(editing)for(const s of t.offen)L.circleMarker([s.lat,s.lon],{radius:9,color:'#e8a400',weight:4,fillColor:'#fff',fillOpacity:1}).bindTooltip(s.name+' (nicht zugeordnet)',{permanent:true,direction:'right'}).addTo(tourLayer);
+ if(!t.pts.length)return;
+ if(!t.rundtour)badge(t.pts[t.pts.length-1],'Ziel',color(segs.length-1),40);
+ for(let k=segs.length-1;k>=0;k--)if(segs[k][1]>segs[k][0])badge(t.pts[segs[k][0]],k+1,color(k),26);
+}
+const fitTo=(pts,animate)=>{if(pts.length)map.fitBounds(L.latLngBounds(pts),{padding:[30,30],animate:!!animate})};
 
+/* ---------- Reiter ---------- */
+let tab='touren';
+function setTab(name){
+ if(tab!==name)$('pane').scrollTop=0;
+ tab=name;const d=name==='details';
+ $('pTouren').classList.toggle('hide',d);$('pDetails').classList.toggle('hide',!d);
+ $('tabTouren').setAttribute('aria-selected',!d);$('tabDetails').setAttribute('aria-selected',d);
+ setMin(false);renderSave();
+}
+function setMin(on){if($('side').classList.contains('min')===on)return;$('side').classList.toggle('min',on);map.invalidateSize()}
+$('tabTouren').addEventListener('click',()=>setTab('touren'));
+$('tabDetails').addEventListener('click',()=>setTab('details'));
+$('grab').addEventListener('click',()=>setMin(!$('side').classList.contains('min')));
+
+/* ---------- Anzeige ---------- */
 function showTour(fit){
- const t=tour();tourLayer.clearLayers();$('tourCard').classList.toggle('hide',!t);renderList();if(!t)return;
+ const t=tour();renderList();$('tabDetails').disabled=!t;
+ if(!t){tourLayer.clearLayers();setTab('touren');return}
  document.title=t.name+' · Motorradtouren';
  $('tname').textContent=t.name;
  const m=[['Länge',t.km+' km']];if(t.dauer)m.push(['Fahrzeit',t.dauer]);if(t.rundtour)m.push(['','Rundtour']);
  const extras=t.stops.filter(s=>s.extra).length;if(extras)m.push(['Zwischenstopps',extras]);
- $('meta').replaceChildren(...m.map(([k,v])=>{const s=document.createElement('span');s.append(k?k+' ':'');const b=document.createElement('b');b.textContent=v;s.append(b);return s}));
+ $('meta').replaceChildren(...m.map(([k,v])=>el('span',null,k?k+' ':'',el('b',{textContent:v}))));
  $('desc').textContent=t.beschreibung||'';
- L.polyline(t.pts,{color:'#fff',weight:9,opacity:.85}).addTo(tourLayer);
- L.polyline(t.pts,{color:'#d7261e',weight:5,opacity:.95}).addTo(tourLayer);
- t.stops.forEach((s,i)=>{if(!s.lat)return;const end=i===0||i===t.stops.length-1;
-  L.circleMarker([s.lat,s.lon],{radius:end?9:s.extra?8:4,color:'#fff',weight:2,fillColor:end?'#d7261e':s.extra?'#e8a400':'#12506b',fillOpacity:1}).bindTooltip(s.name,{permanent:!!s.extra,direction:'right'}).addTo(tourLayer)});
- if(fit&&t.pts.length)map.fitBounds(L.latLngBounds(t.pts),{padding:[30,30]});
- renderLegs();renderGm();
+ drawMap(t);renderLegs();renderSave();
+ if(fit)fitTo(t.pts);
 }
 function renderList(){
- const ul=$('tours');ul.replaceChildren();
- for(const t of tours){const li=document.createElement('li');if(t.id===cur)li.className='on';
-  const a=document.createElement('a');a.href='#'+t.id;const b=document.createElement('b');b.textContent=t.name;const sm=document.createElement('small');
-  sm.textContent=t.km+' km'+(t.rundtour?' · Rundtour':'')+(t.dauer?' · '+t.dauer:'');a.append(b,sm);
-  const x=document.createElement('button');x.className='ed del';x.type='button';x.textContent='✕';x.title='Tour löschen';x.setAttribute('aria-label','„'+t.name+'“ löschen');
-  x.addEventListener('click',()=>delTour(t));li.append(a,x);ul.append(li)}
+ $('tours').replaceChildren(...tours.map(t=>{
+  const a=el('a',{href:'#'+t.id},el('b',{textContent:t.name}),el('small',{textContent:t.km+' km'+(t.rundtour?' · Rundtour':'')+(t.dauer?' · '+t.dauer:'')+(editing&&t.offen.length?' · '+t.offen.length+' Stopp'+(t.offen.length>1?'s':'')+' nicht zugeordnet':'')}));
+  a.addEventListener('click',e=>{if(location.hash===a.hash){e.preventDefault();pickFromHash()}});
+  const x=el('button',{className:'ed x',type:'button',textContent:'✕',title:'Tour löschen'});x.setAttribute('aria-label','„'+t.name+'“ löschen');
+  x.addEventListener('click',()=>delTour(t));
+  return el('li',{className:t.id===cur?'on':''},a,x)}));
 }
-function delTour(t){if(confirm('„'+t.name+'“ für alle löschen?')){sendJob('Löschen '+t.id+' – '+t.name,'Tour löschen: '+t.name)}}
+function delTour(t){if(confirm('„'+t.name+'“ für alle löschen?'))sendJob('Löschen '+t.id+' – '+t.name,'Tour löschen: '+t.name)}
 
-/* ---------- Google Maps: jede Etappe ab dem eigenen Standort ---------- */
+/* ---------- Etappen (Google Maps immer ab dem eigenen Standort) ---------- */
 const place=s=>s.lat!=null?s.lat+','+s.lon:s.name;
 function gmUrl(list){
  const dest=list[list.length-1],way=list.slice(0,-1);
@@ -201,66 +321,121 @@ function gmUrl(list){
  if(way.length)u+='&waypoints='+way.map(s=>encodeURIComponent(place(s))).join('%7C');
  return u;
 }
+const open=new Set(); // aufgeklappte Etappen (nur beim Bearbeiten)
 function renderLegs(){
- const t=tour(),box=$('legs');box.replaceChildren();if(!t)return;
- for(let i=0,k=1;i<t.stops.length;i+=PER_LEG,k++){const part=t.stops.slice(i,i+PER_LEG);
-  const a=document.createElement('a');a.className='btn';a.target='_blank';a.rel='noopener';a.href=gmUrl(part);
-  a.dataset.from=part[0].km??'';a.dataset.to=part[part.length-1].km??'';
-  const b=document.createElement('b');b.textContent='Etappe '+k+' ▸';
-  const s=document.createElement('span');const ex=part.filter(x=>x.extra).length;
-  s.textContent='Mein Standort → '+part[0].name+(part.length>1?' … '+part[part.length-1].name:'')+(ex?' · '+ex+' Zwischenstopp'+(ex>1?'s':''):'');
-  a.append(b,s);box.append(a)}
+ const t=tour(),legs=legsOf(t);
+ $('legsTitle').textContent=editing?'Etappen':'Etappen in Google Maps';
+ $('legs').replaceChildren(...legs.map((part,k)=>{
+  const ex=part.filter(s=>s.extra).length,first=part[0].name,last=part[part.length-1].name;
+  const range=(part.length>1?first+' … '+last:first)+(ex?' · '+ex+'\u00a0Zwischenstopp'+(ex>1?'s':''):'');
+  if(!editing){const a=el('a',{className:'btn leg',target:'_blank',rel:'noopener',href:gmUrl(part)},el('b',{textContent:'Etappe '+(k+1)+' ▸'}),el('span',{textContent:'Mein Standort → '+range}));
+   a.style.setProperty('--c',color(k));return a}
+  const head=el('button',{className:'leg',type:'button'},el('b',{textContent:'Etappe '+(k+1)}),el('span',{textContent:range}));
+  const list=el('ul',{className:'stops'},...part.map((s,j)=>stopRow(s,legStart(k,t.stops.length)+j)));
+  const box=el('div',{className:'stage'},head,el('div',{className:'in'},el('a',{className:'btn',target:'_blank',rel:'noopener',href:gmUrl(part),textContent:'Google Maps öffnen ▸'}),list));
+  box.dataset.k=k;box.style.setProperty('--c',color(k));toggleStage(box,open.has(k));
+  head.addEventListener('click',()=>{const on=!open.has(k);toggleStage(box,on);if(on&&segs[k])fitTo([...t.pts.slice(segs[k][0],segs[k][1]+1),...part.filter(s=>s.lat!=null).map(s=>[s.lat,s.lon])],true)});
+  return box}));
+ $('offenHint').textContent=t.offen.length?'Am ☰ in die passende Etappe ziehen.':'Alles zugeordnet. Neue Zwischenstopps erscheinen hier.';
+ $('offen').replaceChildren(...t.offen.map(s=>stopRow(s,-1,legs.length)));
 }
-function renderGm(){
- const t=tour(),a=$('gmBtn');if(!t)return;
- a.classList.toggle('hide',!riding);$('gmHint').classList.toggle('hide',!riding);
- // im Fahrmodus die Etappe markieren, in der du gerade bist
- for(const l of $('legs').children){const f=+l.dataset.from,to=+l.dataset.to;l.classList.toggle('now',riding&&l.dataset.to!==''&&progressKm<=to&&progressKm>=f-10)}
- const ahead=t.stops.filter(s=>s.km==null||s.km>progressKm+0.3);
- const list=(riding&&ahead.length?ahead:t.stops).slice(0,PER_LEG);
- a.href=gmUrl(list);a.textContent=riding?'Google Maps ab hier ▸':'Navigation in Google Maps ▸';
- const last=list[list.length-1],end=last===t.stops[t.stops.length-1];
- $('gmHint').textContent='Von deinem Standort über '+(list.length-1)+' Wegpunkte bis '+last.name+(end?'.':'. Danach hier erneut tippen (im Fahrmodus geht es mit den nächsten Punkten weiter).');
+function toggleStage(box,on){const k=+box.dataset.k;if(on)open.add(k);else open.delete(k);box.classList.toggle('open',on);box.firstChild.setAttribute('aria-expanded',on)}
+function stopRow(s,i,legCount){
+ if(!s.extra){const li=el('li',null,el('span',{className:'dot'}),el('span',{textContent:s.name}));li.dataset.i=i;return li}
+ const key=keyOf(s),x=el('button',{className:'x',type:'button',textContent:'✕',title:i<0?'Stopp löschen':'Aus der Etappe nehmen'});x.setAttribute('aria-label',s.name+': '+x.title);
+ const li=el('li',{className:'extra'},el('span',{className:'grip',textContent:'☰'}),el('span',{className:'nm',textContent:s.name}),x);
+ li.dataset.key=key;if(i>=0)li.dataset.i=i;
+ x.addEventListener('click',()=>{if(i>=0)moveStop(key,{offen:true});else if(confirm('„'+s.name+'“ löschen?')){const t=tour();setDraft(t,t.stops,t.offen.filter(o=>o!==s),[key]);showTour(false)}});
+ if(i<0){const sel=el('select',null,el('option',{value:'',textContent:'oder Etappe wählen …'}),...Array.from({length:legCount},(_,k)=>el('option',{value:k,textContent:'Etappe '+(k+1)})));
+  sel.setAttribute('aria-label',s.name+' einer Etappe zuordnen');sel.addEventListener('change',()=>{if(sel.value!=='')moveStop(key,{stage:+sel.value,k:+sel.value})});li.append(sel)}
+ return li;
+}
+// Ziel: {offen:true} | {i:Position in der Liste} | {stage:k} = in Etappe k dort, wo der Umweg am kleinsten ist
+function moveStop(key,to){
+ const t=tour(),stops=t.stops.slice(),offen=t.offen.slice();
+ const from=stops.findIndex(s=>s.extra&&keyOf(s)===key),fromO=offen.findIndex(s=>keyOf(s)===key);
+ if(from<0&&fromO<0)return;
+ const s=from>=0?stops.splice(from,1)[0]:offen.splice(fromO,1)[0];
+ let at=-1;
+ if(to.offen)offen.push(s);
+ else{
+  if(to.i!=null)at=from>=0&&to.i>from?to.i-1:to.i;
+  else{const n=t.stops.length,pos=i=>from>=0&&from<i?i-1:i;
+   const lo=Math.max(1,pos(legStart(to.stage,n))),hi=Math.min(stops.length-1,pos(legStart(to.stage+1,n)));let best=Infinity;at=Math.min(lo,stops.length);
+   for(let i=lo;i<=hi;i++){const c=dist(stops[i-1],s)+dist(s,stops[i])-dist(stops[i-1],stops[i]);if(c<best){best=c;at=i}}}
+  stops.splice(at,0,s);
+ }
+ if(at===from&&from>=0)return;
+ setDraft(t,stops,offen);
+ if(at>=0){const k=legAt(at,stops.length);open.add(k);
+  say('„'+s.name+'“ ist jetzt in Etappe '+(k+1)+(to.k!=null&&to.k!==k?'. Die Etappen sind neu aufgeteilt, damit alles in Google Maps passt':'')+'.')}
+ else say('„'+s.name+'“ ist nicht mehr zugeordnet.');
+ showTour(false);
+ const row=[...document.querySelectorAll('li.extra')].find(l=>l.dataset.key===key);
+ if(row){row.classList.add('flash');row.scrollIntoView({block:'nearest'})}
 }
 
-/* ---------- GPS / Fahrmodus ---------- */
-let watch=null,riding=false,follow=true,progressKm=0,lastIdx=0,me=null,meAcc=null,wake=null;
-function locate(pos){
- const p=[pos.coords.latitude,pos.coords.longitude],acc=pos.coords.accuracy||30;
- if(!me){me=L.circleMarker(p,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(map);meAcc=L.circle(p,{radius:acc,color:'#1a73e8',weight:1,fillOpacity:.12}).addTo(map)}
- else{me.setLatLng(p);meAcc.setLatLng(p).setRadius(acc)}
- if(follow)map.setView(p,Math.max(map.getZoom(),riding?15:13),{animate:true});
- const t=tour();if(!riding||!t||t.pts.length<2)return;
- const tr=t.pts,c=t.cum,kx=Math.cos(p[0]*rad)*111320,ky=110540;
- const near=(a,b)=>{let bi=0,bd=1e12,bt=0;for(let i=Math.max(0,a);i<Math.min(tr.length-1,b);i++){
-   const ax=(tr[i][1]-p[1])*kx,ay=(tr[i][0]-p[0])*ky,dx=(tr[i+1][1]-tr[i][1])*kx,dy=(tr[i+1][0]-tr[i][0])*ky,L2=dx*dx+dy*dy;
-   const s=L2?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L2)):0,d=Math.hypot(ax+s*dx,ay+s*dy);if(d<bd){bd=d;bi=i;bt=s}}return[bi,bd,bt]};
- let [bi,bd,bt]=near(lastIdx-30,lastIdx+400);if(bd>300)[bi,bd,bt]=near(0,tr.length);
- lastIdx=bi;progressKm=(c[bi]+bt*(c[bi+1]-c[bi]))/1000;
- $('rDone').textContent=progressKm.toFixed(1);$('rLeft').textContent=Math.max(0,t.km-progressKm).toFixed(1);$('rOff').textContent=Math.round(bd);
- $('offWarn').classList.toggle('hide',bd<150);renderGm();
+/* ---------- Ziehen (Maus: ganze Zeile, Finger: am ☰, damit das Scrollen frei bleibt) ---------- */
+let drag=null,reloadLater=false;
+$('pDetails').addEventListener('pointerdown',e=>{
+ const li=e.target.closest('li.extra');
+ if(!li||drag||e.button||e.target.closest('button,select')||(e.pointerType!=='mouse'&&!e.target.closest('.grip')))return;
+ e.preventDefault();drag={li,key:li.dataset.key,id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,on:false,to:null,over:null,since:0};
+});
+addEventListener('pointermove',e=>{
+ if(!drag||e.pointerId!==drag.id)return;
+ drag.x=e.clientX;drag.y=e.clientY;
+ if(!drag.on){if(Math.hypot(drag.x-drag.x0,drag.y-drag.y0)<6)return;
+  drag.on=true;drag.li.classList.add('src');document.body.classList.add('dragging');
+  drag.ghost=el('div',{id:'ghost',textContent:drag.li.querySelector('.nm').textContent});document.body.append(drag.ghost);requestAnimationFrame(dragLoop)}
+ dragHit();
+});
+addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.id)endDrag(true)});
+addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)endDrag(false)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&drag)endDrag(false)});
+function clearMarks(){document.querySelectorAll('.dropa,.dropb,.over').forEach(n=>n.classList.remove('dropa','dropb','over'))}
+function dragHit(){
+ const d=drag,p=$('pane').getBoundingClientRect(),b=$('legs').getBoundingClientRect();
+ d.ghost.style.transform='translate('+Math.min(d.x+14,innerWidth-d.ghost.offsetWidth-6)+'px,'+(d.y-d.ghost.offsetHeight-10)+'px)';
+ clearMarks();
+ if(d.x<p.left||d.x>p.right||d.y<p.top-90||d.y>p.bottom+90){d.to=null;d.over=null;return} // neben der Liste: abbrechen
+ // auch im freien Streifen rechts zählt nur die Höhe
+ const y=Math.max(p.top+2,Math.min(p.bottom-2,d.y)),hit=document.elementFromPoint(Math.max(b.left+20,Math.min(b.right-20,d.x)),y);
+ const stage=hit?.closest('.stage'),li=hit?.closest('li[data-i]');let over=null;
+ if(li){const r=li.getBoundingClientRect(),after=y>r.top+r.height/2;li.classList.add(after?'dropa':'dropb');d.to={i:+li.dataset.i+(after?1:0),k:+stage.dataset.k}}
+ else if(stage){stage.classList.add('over');over=stage;d.to={stage:+stage.dataset.k,k:+stage.dataset.k}}
+ else if(hit?.closest('#offenBox')){$('offenBox').classList.add('over');d.to={offen:true}}
+ else d.to=null;
+ if(over!==d.over){d.over=over;d.since=performance.now()}
 }
-function gpsErr(e){say(e.code===1?'Standortzugriff verweigert. Bitte in den Browser-Einstellungen erlauben.':'Kein GPS-Signal: '+e.message,true)}
-function startGps(){if(watch!==null)return;if(!navigator.geolocation){say('Dieses Gerät liefert keinen Standort.',true);return}
- watch=navigator.geolocation.watchPosition(locate,gpsErr,{enableHighAccuracy:true,maximumAge:2000,timeout:20000});$('locBtn').classList.add('on')}
-async function startRide(){riding=true;follow=true;lastIdx=0;progressKm=0;startGps();$('side').classList.add('min');setTimeout(()=>map.invalidateSize(),50);
- $('rideBox').classList.remove('hide');$('rideBtn').textContent='■ Fahren beenden';try{wake=await navigator.wakeLock?.request('screen')}catch{}renderGm()}
-function stopRide(){if(riding){$('side').classList.remove('min');setTimeout(()=>map.invalidateSize(),50)}riding=false;progressKm=0;
- $('rideBox').classList.add('hide');$('offWarn').classList.add('hide');$('rideBtn').textContent='▶ Fahren (GPS)';try{wake?.release()}catch{}wake=null;renderGm()}
-$('rideBtn').addEventListener('click',()=>riding?stopRide():startRide());
-$('locBtn').addEventListener('click',()=>{follow=true;startGps();if(me)map.setView(me.getLatLng(),Math.max(map.getZoom(),14))});
-map.on('dragstart',()=>{follow=false});
-document.addEventListener('visibilitychange',async()=>{if(riding&&document.visibilityState==='visible'){try{wake=await navigator.wakeLock?.request('screen')}catch{}}});
-$('grab').addEventListener('click',()=>{$('side').classList.toggle('min');setTimeout(()=>map.invalidateSize(),50)});
+function dragLoop(){
+ const d=drag;if(!d||!d.on)return;
+ const pane=$('pane'),p=pane.getBoundingClientRect(),edge=40;
+ if(d.x>=p.left&&d.x<=p.right){
+  const v=d.y<p.top+edge?-(p.top+edge-d.y):d.y>p.bottom-edge?d.y-(p.bottom-edge):0;
+  if(v){const was=pane.scrollTop;pane.scrollTop+=Math.max(-10,Math.min(10,v/4));if(pane.scrollTop!==was)dragHit()}}
+ if(d.over&&!d.over.classList.contains('open')&&performance.now()-d.since>600){toggleStage(d.over,true);dragHit()}
+ requestAnimationFrame(dragLoop);
+}
+function endDrag(drop){
+ const d=drag;drag=null;if(d.on){clearMarks();d.ghost.remove();d.li.classList.remove('src');document.body.classList.remove('dragging');
+  if(drop&&d.to&&!(d.to.offen&&d.li.dataset.i==null))moveStop(d.key,d.to)}
+ if(reloadLater){reloadLater=false;loadTours()}
+}
 
-/* ---------- Bearbeiten (nur auf Geräten, die einmal ?bearbeiten geöffnet haben) ---------- */
-const qs=new URLSearchParams(location.search);
-if(qs.has('bearbeiten'))localStorage.setItem('touren-edit','1');
-if(qs.has('ansehen'))localStorage.removeItem('touren-edit');
-if(qs.has('bearbeiten')||qs.has('ansehen'))history.replaceState(null,'',location.pathname+location.hash);
-const editing=localStorage.getItem('touren-edit')==='1';
-document.body.classList.toggle('edit',editing);
-const REPO=location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]+'/'+(location.pathname.split('/')[1]||'touren'):'Jungeleute/touren';
+/* ---------- Speichern der Anordnung ---------- */
+function renderSave(){const d=drafts[cur];$('saveBar').classList.toggle('hide',!(editing&&tab==='details'&&d&&!d.sent))}
+$('saveBtn').addEventListener('click',async()=>{
+ const t=tour(),d=drafts[t.id];if(!d)return;
+ $('saveBtn').disabled=true;await sendJob('Anordnen '+t.id+' – '+t.name,JSON.stringify(d.plan));$('saveBtn').disabled=false;
+ d.sent=Date.now();saveDrafts();renderSave();
+});
+$('undoBtn').addEventListener('click',()=>{const t=tour();delete drafts[t.id];saveDrafts();arrange(t);say('Änderungen verworfen.');showTour(false)});
+
+/* ---------- Aufträge an GitHub ---------- */
+const LIVE=location.hostname.endsWith('.github.io');
+const REPO=LIVE?location.hostname.split('.')[0]+'/'+(location.pathname.split('/')[1]||'touren'):'Jungeleute/touren';
+const API='https://api.github.com/repos/'+REPO;
 const KEY='touren-key',getKey=()=>localStorage.getItem(KEY)||'';
 function openIssuePage(title,body,keep){
  window.open('https://github.com/'+REPO+'/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body),'_blank','noopener');
@@ -271,8 +446,8 @@ async function sendJob(title,body){
  if(!k){openIssuePage(title,body);watchJobs(true);return}
  say('Wird gesendet …');
  try{
-  const r=await fetch('https://api.github.com/repos/'+REPO+'/issues',{method:'POST',headers:{'Authorization':'Bearer '+k,'Accept':'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify({title,body})});
-  if(r.ok){say('Gesendet ✓ In ein paar Minuten (meist unter 10) ist es hier sichtbar.');watchJobs(true);return}
+  const r=await fetch(API+'/issues',{method:'POST',headers:{'Authorization':'Bearer '+k,'Accept':'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify({title,body})});
+  if(r.ok){say('Gesendet ✓ In ein paar Minuten (meist unter 10) ist es für alle sichtbar.');watchJobs(true);return}
   if(r.status===401||r.status===403||r.status===404){say('Der Schlüssel funktioniert nicht (abgelaufen oder ohne „Issues“-Recht). Ich öffne stattdessen GitHub.',true);$('keyBox').open=true}
   else say('GitHub antwortet nicht ('+r.status+'). Ich öffne stattdessen GitHub.',true);
  }catch{say('Keine Verbindung zu GitHub. Ich öffne stattdessen GitHub.',true)}
@@ -285,7 +460,7 @@ function renderKey(){const has=!!getKey();
 $('keyLink').href='https://github.com/settings/personal-access-tokens/new?name=Touren&description='+encodeURIComponent('Ein-Klick-Import für die Touren-Seite')+'&target_name='+REPO.split('/')[0]+'&expires_in=365&issues=write';
 $('keyForm').addEventListener('submit',async e=>{e.preventDefault();const k=$('keyIn').value.trim();if(!k)return;
  say('Schlüssel wird geprüft …');
- try{const r=await fetch('https://api.github.com/repos/'+REPO,{headers:{'Authorization':'Bearer '+k,'Accept':'application/vnd.github+json'}});
+ try{const r=await fetch(API,{headers:{'Authorization':'Bearer '+k,'Accept':'application/vnd.github+json'}});
   if(!r.ok){say('Dieser Schlüssel passt nicht zum Projekt „touren“. Bitte bei „Repository access“ touren auswählen.',true);return}
  }catch{say('Keine Verbindung zu GitHub, bitte später nochmal.',true);return}
  localStorage.setItem(KEY,k);$('keyIn').value='';$('keyBox').open=false;renderKey();say('Schlüssel gespeichert ✓ Ab jetzt reicht ein Klick.')});
@@ -301,38 +476,58 @@ $('stopForm').addEventListener('submit',e=>{e.preventDefault();const t=tour();if
  $('stopIn').value='';$('stopName').value=''});
 $('delBtn').addEventListener('click',()=>{const t=tour();if(t)delTour(t)});
 
-// laufende Importe anzeigen; wenn einer fertig ist, Touren neu laden
-let jobTimer=null,lastOpen=-1;
+// laufende Aufträge anzeigen; wenn einer fertig ist, Touren neu laden
+async function apiGet(url,accept){
+ const h=accept?{'Accept':accept}:{},k=getKey();
+ if(k){const r=await fetch(url,{cache:'no-store',headers:{...h,'Authorization':'Bearer '+k}});if(r.ok)return r}
+ return fetch(url,{cache:'no-store',headers:h});
+}
+let jobTimer=null,lastOpen=-1,jobUntil=0;
+const jobText=s=>s.replace(/^Stopp\s+\S+\s+–/,'Neuer Stopp:').replace(/^Löschen\s+\S+\s+–/,'Löschen:').replace(/^Anordnen\s+\S+\s+–/,'Etappen speichern:');
 async function checkJobs(){
  try{
-  const r=await fetch('https://api.github.com/repos/'+REPO+'/issues?state=open&per_page=20',{cache:'no-store'});if(!r.ok)return;
-  const open=(await r.json()).filter(i=>!i.pull_request),box=$('jobs');box.replaceChildren();
-  for(const i of open){const d=document.createElement('div');d.className='job';const s=document.createElement('span');s.style.flex='1';
-   s.textContent=(i.comments?'⚠ ':'⏳ ')+i.title;d.append(s);
-   const a=document.createElement('a');a.href=i.html_url;a.target='_blank';a.rel='noopener';a.textContent=i.comments?'Fehler ansehen':'läuft …';d.append(a);box.append(d)}
-  const running=open.filter(i=>!i.comments).length;
-  if(lastOpen>running)loadTours();
+  const url=API+'/issues?state=open&per_page=20';
+  const r=await apiGet(url);
+  if(!r.ok){if(jobTimer&&Date.now()>jobUntil){clearInterval(jobTimer);jobTimer=null}return}
+  const list=(await r.json()).filter(i=>!i.pull_request);
+  $('jobs').replaceChildren(...list.map(i=>el('div',{className:'job'},el('span',{style:'flex:1',textContent:(i.comments?'⚠ ':'⏳ ')+jobText(i.title)}),el('a',{href:i.html_url,target:'_blank',rel:'noopener',textContent:i.comments?'Fehler ansehen':'läuft …'}))));
+  const running=list.filter(i=>!i.comments).length;
+  if(lastOpen>running){loadTours();setTimeout(()=>loadTours(true),90e3)}
   lastOpen=running;
   if(!running&&jobTimer&&Date.now()>jobUntil){clearInterval(jobTimer);jobTimer=null}
  }catch{}
 }
-let jobUntil=0;
 function watchJobs(fresh){if(fresh)jobUntil=Date.now()+5*60e3;checkJobs();if(!jobTimer)jobTimer=setInterval(checkJobs,15000)}
-if(editing){watchJobs(false);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')watchJobs(true)})}
 
 /* ---------- Start ---------- */
-function pickFromHash(){const id=decodeURIComponent(location.hash.slice(1));const ok=tours.some(t=>t.id===id);cur=ok?id:(tours.some(t=>t.id===cur)?cur:tours[0]?.id||null);stopRide();showTour(true)}
-window.addEventListener('hashchange',pickFromHash);
-function loadTours(){
- return fetch('tours.json?t='+Date.now(),{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(list=>{
-  const first=!tours.length,known=new Set(tours.map(t=>t.id));tours=list.map(prep);say(tours.length?'':'Noch keine Touren.');
-  if(first){pickFromHash();return}
+function pickFromHash(){
+ const id=decodeURIComponent(location.hash.slice(1)),ok=tours.some(t=>t.id===id);
+ if(ok&&id!==cur){open.clear();$('pane').scrollTop=0}
+ cur=ok?id:(tour()?cur:tours[0]?.id||null);
+ setTab(ok?'details':'touren');showTour(true);
+}
+addEventListener('hashchange',pickFromHash);
+// Beim Bearbeiten direkt aus dem Projekt laden: die veröffentlichte Datei hinkt ein, zwei Minuten hinterher
+async function fetchTours(){
+ if(editing&&LIVE)try{const r=await apiGet(API+'/contents/tours.json','application/vnd.github.raw+json');if(r.ok)return await r.json()}catch{}
+ const r=await fetch('tours.json?t='+Date.now(),{cache:'no-cache'});if(!r.ok)throw new Error(r.status);return r.json();
+}
+async function loadTours(quiet){
+ try{
+  const list=await fetchTours();
+  if(drag){reloadLater=true;return}
+  const first=!tours.length,known=new Set(tours.map(t=>t.id)),offenVorher=tour()?.offen.length||0;
+  tours=list.map(prep);
+  if(first){say(tours.length?'':'Noch keine Touren.');pickFromHash();return}
   const neu=tours.find(t=>!known.has(t.id));
-  if(neu){cur=neu.id;history.replaceState(null,'','#'+neu.id);say('Neue Tour „'+neu.name+'“ ist da.');showTour(true);return}
-  if(!tours.some(t=>t.id===cur))cur=tours[0]?.id||null;showTour(false)
- }).catch(e=>say('Touren konnten nicht geladen werden ('+e.message+').',true));
+  if(neu&&tab==='touren'){cur=neu.id;open.clear();history.replaceState(null,'','#'+neu.id);setTab('details');showTour(true);say('Neue Tour „'+neu.name+'“ ist da.');return}
+  if(!tour())cur=tours[0]?.id||null;
+  showTour(false);
+  if(neu||(tour()?.offen.length||0)>offenVorher||!quiet)say(neu?'Neue Tour „'+neu.name+'“ ist da.':(tour()?.offen.length||0)>offenVorher?'Neuer Zwischenstopp ist da: unten bei „Noch nicht zugeordnet“.':'Erledigt ✓');
+ }catch(e){say('Touren konnten nicht geladen werden ('+e.message+').',true)}
 }
 loadTours();
+if(editing){watchJobs(false);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')watchJobs(true)})}
 }
 </script>
 </body>

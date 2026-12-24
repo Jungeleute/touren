@@ -1,5 +1,6 @@
 ﻿# Wird von .github/workflows/import.yml aufgerufen, wenn auf der Seite "Importieren" o. Ä. gedrückt wurde.
 # Titel "Neue Tour" + Calimoto-Link(s)  |  "Stopp <TourId> …" + ein Link/Ort pro Zeile (optional "Name | Link")  |  "Löschen <TourId>"
+# "Anordnen <TourId> …" + JSON-Plan (Reihenfolge der Zwischenstopps, von der Seite erzeugt)
 # Schreibt das Ergebnis nach $env:RUNNER_TEMP/result.md und bei Erfolg die Datei ok.
 $ErrorActionPreference = 'Stop'
 $title = "$env:ISSUE_TITLE"; $body = "$env:ISSUE_BODY"
@@ -21,6 +22,11 @@ if ($title -match '^\s*Stopp\s+([A-Za-z0-9_-]+)') {
     if ($name) { Invoke-Step $l { & $tool -Stopp $l -TourId $id -Name $name } } else { Invoke-Step $l { & $tool -Stopp $l -TourId $id } }
   }
   if ($n -eq 0) { $ok = $false; $log.Add('❌ Kein Link oder Ort gefunden.') }
+}
+elseif ($title -match '^\s*Anordnen\s+([A-Za-z0-9_-]+)') {
+  $id = $Matches[1]; $a = $body.IndexOf('{'); $b = $body.LastIndexOf('}')
+  if ($a -lt 0 -or $b -le $a) { $ok = $false; $log.Add('❌ Kein Plan gefunden.') }
+  else { $json = $body.Substring($a, $b - $a + 1); Invoke-Step $id { & $tool -Anordnen $id -Plan $json } }
 }
 elseif ($title -match '^\s*L(ö|oe)schen\s+([A-Za-z0-9_-]+)') {
   $id = $Matches[2]; Invoke-Step $id { & $tool -Loeschen $id }

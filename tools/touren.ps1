@@ -1,14 +1,15 @@
 ﻿# Pflege von tours.json für die Motorradtouren-Seite.
 #   .\tools\touren.ps1 -Tour  'https://calimoto.com/de/calimotour/...-tt-XXXX'     # Calimoto-Tour importieren/aktualisieren
-#   .\tools\touren.ps1 -Stopp 'https://maps.app.goo.gl/...' -TourId XXXX [-Name 'Tanken']  # Zwischenstopp einbauen
+#   .\tools\touren.ps1 -Stopp 'https://maps.app.goo.gl/...' -TourId XXXX [-Name 'Tanken']  # Zwischenstopp hinzufügen (zuerst "nicht zugeordnet")
+#   .\tools\touren.ps1 -Anordnen XXXX -Plan '{"stopps":[{"key":"…","nach":3}],"offen":["…"],"weg":["…"]}'  # Stopps einordnen
 #   .\tools\touren.ps1 -Loeschen XXXX                                              # Tour entfernen
 #   .\tools\touren.ps1 -Liste
-param([string]$Tour, [string]$Stopp, [string]$TourId, [string]$Name, [string]$Loeschen, [switch]$Liste)
+param([string]$Tour, [string]$Stopp, [string]$TourId, [string]$Name, [string]$Loeschen, [string]$Anordnen, [string]$Plan, [switch]$Liste)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $file = Join-Path $root 'tours.json'
 $enc = New-Object Text.UTF8Encoding $false
-$tours = @(); $script:keep = @()
+$tours = @()
 if (Test-Path $file) { $tours = @(([IO.File]::ReadAllText($file, [Text.Encoding]::UTF8) | ConvertFrom-Json) | ForEach-Object { $_ }) }
 function Save-Tours($list) {
   $json = ConvertTo-Json -InputObject @($list) -Depth 8 -Compress
@@ -17,6 +18,43 @@ function Get-Dist($a1, $o1, $a2, $o2) {
   $r = [math]::PI / 180; $dA = ($a2 - $a1) * $r; $dO = ($o2 - $o1) * $r
   $h = [math]::Sin($dA / 2) * [math]::Sin($dA / 2) + [math]::Cos($a1 * $r) * [math]::Cos($a2 * $r) * [math]::Sin($dO / 2) * [math]::Sin($dO / 2)
   return 12742000 * [math]::Asin([math]::Sqrt($h)) }
+
+# Kennung eines Stopps: eigene sid, bei älteren Stopps die Koordinaten (so rechnet auch die Seite)
+function Get-CoordKey($s) {
+  $inv = [Globalization.CultureInfo]::InvariantCulture
+  return ([double]$s.lat).ToString('0.#####', $inv) + ',' + ([double]$s.lon).ToString('0.#####', $inv) }
+function New-Sid { return 's' + [guid]::NewGuid().ToString('N').Substring(0, 7) }
+function Get-Offen($t) { if ($t.PSObject.Properties['offen']) { return @($t.offen | Where-Object { $_ }) } else { return @() } }
+
+# Setzt Zwischenstopps an ihre Plätze. "nach" = Anzahl der Streckenpunkte davor.
+# Was der Plan nicht nennt (z. B. gerade erst hinzugefügt), bleibt, wo es ist.
+function Set-Anordnung($t, $plan) {
+  $route = @($t.stops | Where-Object { -not $_.extra })
+  $pool = New-Object System.Collections.ArrayList
+  $n = 0
+  foreach ($s in @($t.stops)) { if ($s.extra) { [void]$pool.Add(@{ s = $s; nach = $n }) } else { $n++ } }
+  foreach ($s in (Get-Offen $t)) { [void]$pool.Add(@{ s = $s; nach = $null }) }
+  $take = { param($key) foreach ($p in @($pool)) { if ($p.s.sid -eq $key -or (Get-CoordKey $p.s) -eq $key) { $pool.Remove($p); return $p } } }
+  $buckets = @{}; for ($i = 0; $i -le $route.Count; $i++) { $buckets[$i] = New-Object System.Collections.ArrayList }
+  $offen = New-Object System.Collections.ArrayList
+  foreach ($k in @($plan.weg | Where-Object { $_ })) { [void](& $take $k) }
+  foreach ($e in @($plan.stopps | Where-Object { $_ })) {
+    $p = & $take $e.key
+    if ($p) { [void]$buckets[[math]::Max(0, [math]::Min($route.Count, [int]$e.nach))].Add($p.s) } }
+  foreach ($k in @($plan.offen | Where-Object { $_ })) { $p = & $take $k; if ($p) { [void]$offen.Add($p.s) } }
+  foreach ($p in $pool) { if ($null -eq $p.nach) { [void]$offen.Add($p.s) } else { [void]$buckets[[math]::Min($route.Count, $p.nach)].Add($p.s) } }
+
+  $list = New-Object System.Collections.ArrayList; $prev = $null
+  for ($i = 0; $i -le $route.Count; $i++) {
+    if ($i -gt 0) { [void]$list.Add($route[$i - 1]); $prev = $route[$i - 1] }
+    foreach ($s in $buckets[$i]) {
+      $km = if ($prev) { [math]::Round([double]$prev.km + (Get-Dist $prev.lat $prev.lon $s.lat $s.lon) / 1000, 1) } else { 0 }
+      $sid = if ($s.sid) { $s.sid } else { New-Sid }
+      $neu = [pscustomobject][ordered]@{ name = $s.name; lat = $s.lat; lon = $s.lon; km = $km; exact = $true; extra = $true; sid = $sid }
+      [void]$list.Add($neu); $prev = $neu } }
+  $t.stops = @($list)
+  $rest = @($offen | ForEach-Object { [pscustomobject][ordered]@{ name = $_.name; lat = $_.lat; lon = $_.lon; exact = $true; extra = $true; sid = $(if ($_.sid) { $_.sid } else { New-Sid }) } })
+  $t | Add-Member -NotePropertyName offen -NotePropertyValue $rest -Force }
 
 if ($Liste) { $tours | ForEach-Object { "{0} | {1} | {2} km | {3} Wegpunkte" -f $_.id, $_.name, $_.km, @($_.stops).Count }; return }
 
@@ -28,12 +66,17 @@ if ($Tour) {
   $t = [IO.File]::ReadAllText((Join-Path $tmp "$id.json"), [Text.Encoding]::UTF8).Trim([char]0xFEFF) | ConvertFrom-Json
   $t.PSObject.Properties.Remove('originalPunkte'); $t.PSObject.Properties.Remove('trackPunkte')
   $old = $tours | Where-Object { $_.id -eq $id }
-  if ($old) { $t.name = $old.name  # Namen und vorhandene Zwischenstopps behalten
-    foreach ($s in @($old.stops | Where-Object { $_.extra })) { $script:keep += , $s } }
+  if ($old) { # Namen und Zwischenstopps behalten; hat sich die Strecke geändert, müssen die Stopps neu zugeordnet werden
+    $t.name = $old.name
+    $extra = @($old.stops | Where-Object { $_.extra }); $offen = @(Get-Offen $old)
+    if (@($old.stops | Where-Object { -not $_.extra }).Count -eq @($t.stops).Count) {
+      $neu = $t.stops; $i = 0
+      $t.stops = @(foreach ($s in $old.stops) { if ($s.extra) { $s } else { $neu[$i]; $i++ } })
+    } else { $offen = @($extra) + @($offen) }
+    if ($offen.Count) { $t | Add-Member -NotePropertyName offen -NotePropertyValue @($offen) -Force } }
   $tours = @($t) + @($tours | Where-Object { $_.id -ne $id })
   Save-Tours $tours
   "TOUR $id | $($t.name) | $($t.km) km"
-  if ($script:keep) { foreach ($s in $script:keep) { & $PSCommandPath -Stopp "$($s.lat), $($s.lon)" -TourId $id -Name $s.name | Out-Null }; "  $($script:keep.Count) Zwischenstopp(s) übernommen" }
   return
 }
 
@@ -43,20 +86,21 @@ if ($Stopp) {
   $res = & (Join-Path $PSScriptRoot 'resolve-stop.ps1') -Eingabe $Stopp | Select-Object -Last 1 | ConvertFrom-Json
   if ($res.error) { throw "Stopp nicht gefunden: $($res.error)" }
   $nm = if ($Name) { $Name } elseif ($res.name) { $res.name } else { 'Zwischenstopp' }
-  $s = @($t.stops); $best = [double]::MaxValue; $at = [math]::Max(1, $s.Count - 1)
-  for ($i = 0; $i -lt $s.Count - 1; $i++) {
-    $c = (Get-Dist $s[$i].lat $s[$i].lon $res.lat $res.lon) + (Get-Dist $res.lat $res.lon $s[$i + 1].lat $s[$i + 1].lon) - (Get-Dist $s[$i].lat $s[$i].lon $s[$i + 1].lat $s[$i + 1].lon)
-    if ($c -lt $best) { $best = $c; $at = $i + 1 } }
-  $prev = $s[$at - 1]
-  $km = if ($null -ne $prev.km) { [math]::Round($prev.km + (Get-Dist $prev.lat $prev.lon $res.lat $res.lon) / 1000, 1) } else { $null }
-  $new = [pscustomobject][ordered]@{ name = $nm; lat = $res.lat; lon = $res.lon; km = $km; exact = $true; extra = $true }
-  $list = New-Object System.Collections.ArrayList; foreach ($x in $s) { [void]$list.Add($x) }; $list.Insert($at, $new)
-  $t.stops = @($list)
+  $new = [pscustomobject][ordered]@{ name = $nm; lat = $res.lat; lon = $res.lon; exact = $true; extra = $true; sid = (New-Sid) }
+  $t | Add-Member -NotePropertyName offen -NotePropertyValue @(@(Get-Offen $t) + $new) -Force
   Save-Tours $tours
-  "STOPP '$nm' ($($res.lat), $($res.lon)) in '$($t.name)' nach '$($prev.name)' bei km $km, Umweg ca. $([math]::Round($best/1000,1)) km"
+  "STOPP '$nm' ($($res.lat), $($res.lon)) zu '$($t.name)' hinzugefügt, noch keiner Etappe zugeordnet"
   return
 }
 
+if ($Anordnen) {
+  $t = $tours | Where-Object { $_.id -eq $Anordnen }
+  if (-not $t) { throw "Tour '$Anordnen' nicht gefunden." }
+  Set-Anordnung $t ($Plan | ConvertFrom-Json)
+  Save-Tours $tours
+  "ANGEORDNET '$($t.name)': $(@($t.stops | Where-Object { $_.extra }).Count) Zwischenstopp(s) in Etappen, $(@(Get-Offen $t).Count) nicht zugeordnet"
+  return
+}
 if ($Loeschen) {
   $n = @($tours).Count; $tours = @($tours | Where-Object { $_.id -ne $Loeschen })
   if (@($tours).Count -eq $n) { throw "Tour '$Loeschen' nicht gefunden." }

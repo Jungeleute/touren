@@ -23,7 +23,8 @@ foreach ($i in ($todo | Sort-Object number)) {
     git pull --rebase -q; git push -q
     $pushed = $true
   }
-  gh issue comment $i.number --body-file (Join-Path $dir 'result.md') | Out-Null
+  # erst schließen, dann kommentieren: "offen mit Kommentar" bedeutet für die Seite einen Fehler
   if (Test-Path (Join-Path $dir 'ok')) { gh issue close $i.number | Out-Null }
+  gh issue comment $i.number --body-file (Join-Path $dir 'result.md') | Out-Null
 }
 if ($pushed -and $env:GITHUB_REPOSITORY) { gh api -X POST "repos/$env:GITHUB_REPOSITORY/pages/builds" | Out-Null }

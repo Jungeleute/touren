@@ -71,6 +71,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 .stops li.extra{background:var(--bg);border:1px solid var(--stop);border-radius:10px;margin:4px 0;padding:0;gap:0;cursor:grab;user-select:none;-webkit-user-select:none;flex-wrap:wrap}
 .stops li.extra .nm{flex:1;font-weight:600;padding:6px 4px;overflow-wrap:anywhere}
 .stops li.extra .x{border:0}
+.um{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:0 8px 8px 12px;font-size:14px;color:var(--mute)}.um button{min-height:36px;padding:0 12px;font-size:14px}
 .grip{width:44px;height:44px;display:grid;place-items:center;font-size:20px;color:var(--mute);touch-action:none;flex:none;cursor:grab}
 .stops li.extra select{flex:1 1 100%;margin:0 8px 8px}
 #offenBox{border:2px dashed var(--stop);border-radius:12px;padding:10px;margin-top:16px}
@@ -230,7 +231,7 @@ async function holeUmweg(t,list,key){
   const r=await fetch(dienst+'/route/v1/driving/'+weg+'?overview=full&geometries=polyline');if(!r.ok)continue;
   const j=await r.json();if(j.code!=='Ok')continue;
   umwegCache.set(key,{key,km:j.routes[0].distance/1000,min:j.routes[0].duration/60,track:j.routes[0].geometry});
-  if(tour()===t){drawMap(t);renderMeta(t)}renderList();return;
+  if(tour()===t){drawMap(t);renderMeta(t);umwegText();if(zuletzt&&ausschnitt)zeigeUmweg(zuletzt)}renderList();return;
  }catch{}
  umwegCache.delete(key);
 }
@@ -239,7 +240,7 @@ async function holeUmweg(t,list,key){
 function compose(t){
  const snap=t.snap||(t.snap=snapRoute(t)),line=[],pos=[],total=t.cum[t.cum.length-1]||1;
  const basisMin=(m=>m?(+(m[1]||0))*60+ +(m[2]||0):0)(/(?:(\d+)\s*h)?\s*(?:(\d+)\s*min)?/.exec(t.dauer||''));
- let r=-1,von=null,gruppe=[],km=t.km,min=basisMin;
+ let r=-1,von=null,gruppe=[],km=t.km,min=basisMin;const umwege=[];
  const umweg=bis=>{
   const list=[...(von!=null?[t.stops[von]]:[]),...gruppe.map(i=>t.stops[i]),...(bis!=null?[t.stops[bis]]:[])],key=umwegKey(list);
   const u=(t.umwege||[]).find(x=>x.key===key)||umwegCache.get(key),ab=line.length;
@@ -247,7 +248,9 @@ function compose(t){
   else{if(von!=null&&!line.length)line.push([list[0].lat,list[0].lon]);for(const s of list)line.push([s.lat,s.lon]);if(editing)holeUmweg(t,list,key)}
   let start=ab;
   for(const i of gruppe){const s=t.stops[i];let best=Infinity,hit=start;for(let j=start;j<line.length;j++){const d=hav(line[j],[s.lat,s.lon]);if(d<best){best=d;hit=j}}pos[i]=start=hit}
-  if(u){const alt=von!=null&&bis!=null?(t.cum[snap[r]]-t.cum[snap[r-1]])/total:0;km+=u.km-alt*t.km;min+=u.min-alt*basisMin}
+  if(u){const alt=von!=null&&bis!=null?(t.cum[snap[r]]-t.cum[snap[r-1]])/total:0;km+=u.km-alt*t.km;min+=u.min-alt*basisMin;
+   umwege.push({von:Math.max(0,ab-1),bis:line.length-1,keys:gruppe.map(i=>keyOf(t.stops[i])),km:Math.max(0,u.km-alt*t.km)})}
+  else umwege.push({von:Math.max(0,ab-1),bis:line.length-1,keys:gruppe.map(i=>keyOf(t.stops[i])),km:null});
   gruppe=[];
  };
  t.stops.forEach((s,i)=>{
@@ -262,7 +265,7 @@ function compose(t){
  const n=t.stops.length,segs=[];let prev=0;
  for(let k=0;k<legCount(n);k++){const end=k===legCount(n)-1?line.length-1:pos[legStart(k+1,n)-1];segs.push([prev,end]);prev=end}
  min=Math.round(min);
- return{line,segs,km:Math.round(km),dauer:basisMin?(min>=60?Math.floor(min/60)+' h '+String(min%60).padStart(2,'0')+' min':min+' min'):t.dauer};
+ return{line,segs,umwege,km:Math.round(km),dauer:basisMin?(min>=60?Math.floor(min/60)+' h '+String(min%60).padStart(2,'0')+' min':min+' min'):t.dauer};
 }
 /* ---------- Anordnung der Zwischenstopps ----------
    Ein Entwurf ist ein Plan {stopps:[{key,nach}],offen:[key],weg:[key]}; "nach" = Streckenpunkte davor.
@@ -310,8 +313,11 @@ function badge(p,text,c,w){L.marker(p,{icon:L.divIcon({className:'',html:'<div c
 function drawMap(t){
  tourLayer.clearLayers();dots=[];weg=compose(t);
  const{line,segs}=weg;
- L.polyline(line,{color:'#fff',weight:9,opacity:.85}).addTo(tourLayer);
- segs.forEach(([a,b],k)=>{if(b>a)L.polyline(line.slice(a,b+1),{color:color(k),weight:5}).bindTooltip('Etappe '+(k+1),{sticky:true}).addTo(tourLayer)});
+ const stueck=(von,bis,rand)=>{
+  L.polyline(line.slice(von,bis+1),{...rand,interactive:false}).addTo(tourLayer);
+  segs.forEach(([a,b],k)=>{a=Math.max(a,von);b=Math.min(b,bis);if(b>a)L.polyline(line.slice(a,b+1),{color:color(k),weight:5}).bindTooltip('Etappe '+(k+1),{sticky:true}).addTo(tourLayer)})};
+ stueck(0,line.length-1,{color:'#fff',weight:9,opacity:.85});
+ for(const u of weg.umwege)stueck(u.von,u.bis,{color:'#f5b301',weight:13,opacity:1});
  const n=t.stops.length;
  t.stops.forEach((s,i)=>{if(s.lat==null||s.extra)return;
   dots.push(L.circleMarker([s.lat,s.lon],{radius:dotSize(),color:color(legAt(i,n)),weight:2,fillColor:'#fff',fillOpacity:1}).bindTooltip(s.name,{direction:'top'}).addTo(tourLayer))});
@@ -320,6 +326,13 @@ function drawMap(t){
  if(!line.length)return;
  if(!t.rundtour)badge(line[line.length-1],'Ziel',color(segs.length-1),40);
  for(let k=segs.length-1;k>=0;k--)if(segs[k][1]>segs[k][0])badge(line[segs[k][0]],k+1,color(k),26);
+}
+let zuletzt=null; // zuletzt verschobener Stopp
+function zeigeUmweg(key){const u=weg.umwege.find(u=>u.keys.includes(key));if(u)fitTo(weg.line.slice(u.von,u.bis+1),true)}
+// Umweg-Kilometer in den Zeilen der Zwischenstopps (ohne Neuaufbau, damit Ziehen und Scrollen nicht gestört werden)
+function umwegText(){
+ for(const n of document.querySelectorAll('.stage .um span')){const u=weg.umwege.find(u=>u.keys.includes(n.closest('li').dataset.key));
+  n.textContent=!u?'':u.km==null?'Strecke wird berechnet …':'Umweg: '+(u.km<1?'unter 1':Math.round(u.km))+' km'}
 }
 let ausschnitt=null; // zuletzt automatisch gewählter Ausschnitt; null, sobald jemand die Karte selbst bewegt
 for(const e of['pointerdown','wheel'])$('map').addEventListener(e,()=>{ausschnitt=null},{passive:true,capture:true});
@@ -387,7 +400,7 @@ function showTour(fit){
  document.title=t.name+' · Motorradtouren';
  $('tname').textContent=t.name;
  $('desc').textContent=t.beschreibung||'';
- drawMap(t);renderMeta(t);renderLegs();renderSave();
+ drawMap(t);renderMeta(t);renderLegs();umwegText();renderSave();
  if(fit)fitTo(weg.line);
 }
 function renderMeta(t){
@@ -437,10 +450,19 @@ function stopRow(s,i,legCount){
  const key=keyOf(s),x=el('button',{className:'x',type:'button',textContent:'✕',title:i<0?'Stopp löschen':'Aus der Etappe nehmen'});x.setAttribute('aria-label',s.name+': '+x.title);
  const li=el('li',{className:'extra'},el('span',{className:'grip',textContent:'☰'}),el('span',{className:'nm',textContent:s.name}),x);
  li.dataset.key=key;if(i>=0)li.dataset.i=i;
+ if(i>=0){const um=el('div',{className:'um'},el('span')),best=besteStelle(tour().stops,i);
+  if(best!=null){const b=el('button',{type:'button',textContent:'Kürzeste Stelle'});b.setAttribute('aria-label',s.name+' dort einsetzen, wo der Umweg am kleinsten ist');b.addEventListener('click',()=>moveStop(key,{i:best}));um.append(b)}
+  li.append(um)}
  x.addEventListener('click',()=>{if(i>=0)moveStop(key,{offen:true});else if(confirm('„'+s.name+'“ löschen?')){const t=tour();setDraft(t,t.stops,t.offen.filter(o=>o!==s),[key]);showTour(false)}});
  if(i<0){const sel=el('select',null,el('option',{value:'',textContent:'oder Etappe wählen …'}),...Array.from({length:legCount},(_,k)=>el('option',{value:k,textContent:'Etappe '+(k+1)})));
   sel.setAttribute('aria-label',s.name+' einer Etappe zuordnen');sel.addEventListener('change',()=>{if(sel.value!=='')moveStop(key,{stage:+sel.value,k:+sel.value})});li.append(sel)}
  return li;
+}
+// Gibt es für den Stopp an Position i eine deutlich kürzere Stelle? Liefert das Ziel für moveStop, sonst null.
+function besteStelle(stops,i){
+ const s=stops[i],rest=stops.filter((_,j)=>j!==i),kosten=j=>j<1||j>rest.length-1?Infinity:dist(rest[j-1],s)+dist(s,rest[j])-dist(rest[j-1],rest[j]);
+ let best=-1,min=Infinity;for(let j=1;j<rest.length;j++){const c=kosten(j);if(c<min){min=c;best=j}}
+ return best>=0&&kosten(i)-min>3000?(best>=i?best+1:best):null;
 }
 // Ziel: {offen:true} | {i:Position in der Liste} | {stage:k} = in Etappe k dort, wo der Umweg am kleinsten ist
 function moveStop(key,to){
@@ -463,7 +485,7 @@ function moveStop(key,to){
  if(at>=0){const k=legAt(at,stops.length);open.add(k);
   say('„'+s.name+'“ ist jetzt in Etappe '+(k+1)+(to.k!=null&&to.k!==k?'. Die Etappen sind neu aufgeteilt, damit alles in Google Maps passt':'')+'.')}
  else say('„'+s.name+'“ ist nicht mehr zugeordnet.');
- showTour(false);
+ zuletzt=at>=0?key:null;showTour(false);if(zuletzt)zeigeUmweg(zuletzt);else fitTo(weg.line,true);
  const row=[...document.querySelectorAll('li.extra')].find(l=>l.dataset.key===key);
  if(row){row.classList.add('flash');row.scrollIntoView({block:'nearest'})}
 }
@@ -577,20 +599,27 @@ async function apiGet(url,accept){
 }
 let jobTimer=null,lastOpen=-1,jobUntil=0;
 const jobText=s=>s.replace(/^Stopp\s+\S+\s+–/,'Neuer Stopp:').replace(/^Löschen\s+\S+\s+–/,'Löschen:').replace(/^Anordnen\s+\S+\s+–/,'Etappen speichern:');
-async function checkJobs(){
+let jobZuletzt=0;
+async function checkJobs(sofort){
+ if(!sofort&&!getKey()&&Date.now()-jobZuletzt<45e3)return; // ohne Schlüssel erlaubt GitHub nur 60 Abfragen pro Stunde
+ jobZuletzt=Date.now();
  try{
   const url=API+'/issues?state=open&per_page=20';
   const r=await apiGet(url);
-  if(!r.ok){if(jobTimer&&Date.now()>jobUntil){clearInterval(jobTimer);jobTimer=null}return}
+  if(!r.ok){ // Abfrage-Limit von GitHub: nichts Veraltetes stehen lassen, Touren direkt neu laden
+   $('jobs').replaceChildren();if(Object.values(drafts).some(d=>d.sent))loadTours(true);
+   if(jobTimer&&Date.now()>jobUntil){clearInterval(jobTimer);jobTimer=null}return}
   const list=(await r.json()).filter(i=>!i.pull_request);
-  $('jobs').replaceChildren(...list.map(i=>el('div',{className:'job'},el('span',{style:'flex:1',textContent:(i.comments?'⚠ ':'⏳ ')+jobText(i.title)}),el('a',{href:i.html_url,target:'_blank',rel:'noopener',textContent:i.comments?'Fehler ansehen':'läuft …'}))));
-  const running=list.filter(i=>!i.comments).length;
+  // Direkt nach dem Ergebnis ist ein Auftrag kurz noch offen: erst als Fehler melden, wenn er wirklich liegen bleibt
+  const jetzt=Date.parse(r.headers.get('date'))||Date.now();for(const i of list)i.fehler=i.comments>0&&jetzt-Date.parse(i.updated_at)>45e3;
+  $('jobs').replaceChildren(...list.map(i=>el('div',{className:'job'},el('span',{style:'flex:1',textContent:(i.fehler?'⚠ ':'⏳ ')+jobText(i.title)}),el('a',{href:i.html_url,target:'_blank',rel:'noopener',textContent:i.fehler?'Fehler ansehen':'läuft …'}))));
+  const running=list.filter(i=>!i.fehler).length;
   if(lastOpen>running){loadTours();setTimeout(()=>loadTours(true),90e3)}
   lastOpen=running;
   if(!running&&jobTimer&&Date.now()>jobUntil){clearInterval(jobTimer);jobTimer=null}
  }catch{}
 }
-function watchJobs(fresh){if(fresh)jobUntil=Date.now()+5*60e3;checkJobs();if(!jobTimer)jobTimer=setInterval(checkJobs,15000)}
+function watchJobs(fresh){if(fresh)jobUntil=Date.now()+5*60e3;checkJobs(true);if(!jobTimer)jobTimer=setInterval(checkJobs,15000)}
 
 /* ---------- Start ---------- */
 function pickFromHash(){

@@ -32,7 +32,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 
 /* Seitenleiste: Kopf mit Reitern bleibt stehen, nur der Inhalt scrollt */
 #side{display:flex;flex-direction:column;height:100%;overflow:hidden;border-right:1px solid var(--line);background:var(--bg)}
-#head{padding:16px 16px 12px;border-bottom:1px solid var(--line)}
+#head{flex:none;padding:16px 16px 12px;border-bottom:1px solid var(--line)}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .tabs button[aria-selected=true]{background:var(--blueBg);border-color:var(--blueBg);color:#fff}
 .tabs button:disabled{opacity:.5;cursor:default}
@@ -45,10 +45,12 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 .meta{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--mute);margin:6px 0}.meta b{color:var(--ink);white-space:nowrap}
 .desc{color:var(--mute);font-size:15px;margin:0 0 8px}.desc:empty{display:none}
 
-.tours{list-style:none;margin:0;padding:0}
-.tours li{border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
-.tours a{display:block;flex:1;padding:10px 0;color:var(--ink);text-decoration:none;min-height:44px}
-.tours li.on b{color:var(--red)}.tours small{display:block;color:var(--mute)}
+.tours{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tours li{display:flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding-right:4px}
+.tours a{display:block;flex:1;padding:10px 14px;color:var(--ink);text-decoration:none;min-height:44px;overflow-wrap:anywhere}
+.tours small{display:block;color:var(--mute)}
+.tours li .x{border:0}
+.tours li.on{border-color:var(--red);box-shadow:inset 5px 0 0 var(--red)}.tours li.on b{color:var(--red)}
 .x{width:44px;padding:0;flex:none;color:var(--red);font-size:18px;background:transparent}
 .x:hover{background:var(--red);color:#fff;border-color:var(--red)}
 
@@ -83,21 +85,24 @@ body.dragging .src{opacity:.35}
 .flash{animation:flash 1.6s}@keyframes flash{0%,60%{background:var(--stop);color:#1d2327}}
 
 #mapwrap{position:relative;height:100%}#map{height:100%;background:#e8e2d4}
-.fab{position:absolute;right:12px;z-index:500;width:48px;height:48px;padding:0;border-radius:50%;box-shadow:0 2px 8px #0004;font-size:20px}
-#layerBtn{bottom:calc(24px + env(safe-area-inset-bottom))}
-.leaflet-container{font-family:Barlow,sans-serif}
+.leaflet-container{font-family:Barlow,sans-serif}.leaflet-tooltip{padding:2px 7px;font-size:13px}
 .num{display:grid;place-items:center;border:2px solid #fff;border-radius:13px;color:#fff;font:700 15px "Barlow Condensed",sans-serif;box-shadow:0 1px 4px #0006}
 #grab{display:none}
 @media(max-width:800px){
  body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
  #mapwrap{grid-row:1}
- #side{grid-row:2;height:56vh;height:56dvh;border-right:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -4px 16px #0002}
- #side.min{height:auto}#side.min #pane,#side.min #saveBar{display:none}
+ #side{grid-row:2;height:56vh;height:56dvh;border-right:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -4px 16px #0002;transition:height .22s ease-out}
+ #side.max{height:88vh;height:88dvh}
+ #side.min{height:calc(58px + env(safe-area-inset-bottom))}
+ #side.pull{transition:none}
+ #pane,#saveBar,.tabs{transition:visibility .22s}
+ #side.min #pane,#side.min #saveBar,#side.min .tabs{visibility:hidden}
+ #head{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
  #head{padding:0 16px 10px}h1{font-size:22px}.tabs{margin-top:8px}
  #grab{display:grid;place-items:center;width:100%;min-height:22px;border:0;padding:0;background:none}
  #grab::before{content:"";width:44px;height:5px;border-radius:3px;background:var(--mute);opacity:.5}
  /* rechts bleibt ein freier Streifen zum Scrollen */
- #legs,#offenBox{width:76%}
+ #legs,#offenBox,.tours{width:76%}
  #saveBar b{display:none}
 }
 </style>
@@ -165,7 +170,6 @@ body.dragging .src{opacity:.35}
 </aside>
 <div id="mapwrap">
  <div id="map"></div>
- <button class="fab" id="layerBtn" aria-label="Kartenart wechseln" title="Karte / Satellit">◩</button>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -203,20 +207,63 @@ const legCount=n=>Math.ceil(n/PER_LEG);
 const legStart=(k,n)=>{const c=legCount(n),b=Math.floor(n/c),r=n%c;return k*b+Math.min(k,r)};
 const legAt=(i,n)=>{let k=0;while(legStart(k+1,n)<=i)k++;return k};
 const legsOf=t=>{const n=t.stops.length;return Array.from({length:legCount(n)},(_,k)=>t.stops.slice(legStart(k,n),legStart(k+1,n)))};
-// Welches Stück der Strecke gehört zu welcher Etappe? Grenze = letzter Streckenpunkt der Etappe.
-function segments(t){
- const n=t.pts.length,total=t.cum[n-1]||0,legs=legsOf(t),route=t.stops.filter(s=>!s.extra),max=route.length?route[route.length-1].km:0;
+// Wo liegt jeder feste Streckenpunkt auf der Originalstrecke?
+function snapRoute(t){
+ const n=t.pts.length,total=t.cum[n-1]||0,route=t.base.stops.filter(s=>!s.extra),max=route.length?route[route.length-1].km:0;
  const f=max?total/(max*1000):1,win=Math.max(8000,total*.03);let prev=0;
- return legs.map((part,k)=>{
-  let end=prev;
-  if(k===legs.length-1)end=n-1;
-  else{const r=part.filter(s=>!s.extra&&s.lat!=null).pop();
-   if(r){const at=r.km!=null?r.km*1000*f:null;let best=Infinity;
-    for(let i=prev;i<n;i++){if(at!=null){if(t.cum[i]<at-win)continue;if(t.cum[i]>at+win)break}
-     const d=hav(t.pts[i],[r.lat,r.lon]);if(d<best){best=d;end=i}}}}
-  const seg=[prev,end];prev=end;return seg});
+ return route.map((r,k)=>{
+  if(k===0)return 0;if(k===route.length-1)return n-1;
+  if(r.lat!=null){const at=r.km!=null?r.km*1000*f:null;let best=Infinity,hit=prev;
+   for(let i=prev;i<n;i++){if(at!=null){if(t.cum[i]<at-win)continue;if(t.cum[i]>at+win)break}
+    const d=hav(t.pts[i],[r.lat,r.lon])+(at!=null?Math.abs(t.cum[i]-at)*.05:0);if(d<best){best=d;hit=i}}
+   prev=hit}
+  return prev});
 }
-
+// Umwege: Straßenroute "Punkt davor -> Stopp(s) -> Punkt danach". Kommt fertig aus tours.json (tools/touren.ps1, Set-Umwege);
+// beim Bearbeiten wird sie für noch nicht gespeicherte Änderungen direkt abgefragt.
+const umwegCache=new Map();
+const umwegKey=list=>list.map(coordKey).join(';');
+async function holeUmweg(t,list,key){
+ if(umwegCache.has(key))return;umwegCache.set(key,null);
+ const weg=list.map(s=>coordKey(s).split(',').reverse().join(',')).join(';');
+ for(const dienst of['https://router.project-osrm.org','https://routing.openstreetmap.de/routed-car'])try{
+  const r=await fetch(dienst+'/route/v1/driving/'+weg+'?overview=full&geometries=polyline');if(!r.ok)continue;
+  const j=await r.json();if(j.code!=='Ok')continue;
+  umwegCache.set(key,{key,km:j.routes[0].distance/1000,min:j.routes[0].duration/60,track:j.routes[0].geometry});
+  if(tour()===t){drawMap(t);renderMeta(t)}renderList();return;
+ }catch{}
+ umwegCache.delete(key);
+}
+// Baut die gefahrene Linie: Originalstrecke, zwischen den Nachbarpunkten eines Zwischenstopps ersetzt durch den Umweg.
+// Liefert auch die Grenzen der Etappen auf dieser Linie sowie Länge und Fahrzeit.
+function compose(t){
+ const snap=t.snap||(t.snap=snapRoute(t)),line=[],pos=[],total=t.cum[t.cum.length-1]||1;
+ const basisMin=(m=>m?(+(m[1]||0))*60+ +(m[2]||0):0)(/(?:(\d+)\s*h)?\s*(?:(\d+)\s*min)?/.exec(t.dauer||''));
+ let r=-1,von=null,gruppe=[],km=t.km,min=basisMin;
+ const umweg=bis=>{
+  const list=[...(von!=null?[t.stops[von]]:[]),...gruppe.map(i=>t.stops[i]),...(bis!=null?[t.stops[bis]]:[])],key=umwegKey(list);
+  const u=(t.umwege||[]).find(x=>x.key===key)||umwegCache.get(key),ab=line.length;
+  if(u)for(const p of decode(u.track))line.push(p);
+  else{if(von!=null&&!line.length)line.push([list[0].lat,list[0].lon]);for(const s of list)line.push([s.lat,s.lon]);if(editing)holeUmweg(t,list,key)}
+  let start=ab;
+  for(const i of gruppe){const s=t.stops[i];let best=Infinity,hit=start;for(let j=start;j<line.length;j++){const d=hav(line[j],[s.lat,s.lon]);if(d<best){best=d;hit=j}}pos[i]=start=hit}
+  if(u){const alt=von!=null&&bis!=null?(t.cum[snap[r]]-t.cum[snap[r-1]])/total:0;km+=u.km-alt*t.km;min+=u.min-alt*basisMin}
+  gruppe=[];
+ };
+ t.stops.forEach((s,i)=>{
+  if(s.extra){gruppe.push(i);return}
+  r++;
+  if(gruppe.length)umweg(i);
+  else if(r>0)for(let j=snap[r-1];j<=snap[r];j++)line.push(t.pts[j]);
+  else line.push(t.pts[0]);
+  pos[i]=line.length-1;von=i;
+ });
+ if(gruppe.length)umweg(null);
+ const n=t.stops.length,segs=[];let prev=0;
+ for(let k=0;k<legCount(n);k++){const end=k===legCount(n)-1?line.length-1:pos[legStart(k+1,n)-1];segs.push([prev,end]);prev=end}
+ min=Math.round(min);
+ return{line,segs,km:Math.round(km),dauer:basisMin?(min>=60?Math.floor(min/60)+' h '+String(min%60).padStart(2,'0')+' min':min+' min'):t.dauer};
+}
 /* ---------- Anordnung der Zwischenstopps ----------
    Ein Entwurf ist ein Plan {stopps:[{key,nach}],offen:[key],weg:[key]}; "nach" = Streckenpunkte davor.
    tools/touren.ps1 (Set-Anordnung) wendet denselben Plan mit denselben Regeln an. */
@@ -254,27 +301,29 @@ function setDraft(t,stops,offen,weg){
 /* ---------- Karte ---------- */
 const map=L.map('map',{zoomControl:false}).setView([52.45,13.4],8);
 L.control.zoom({position:'topright'}).addTo(map);
-const layers=[
- L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende'}),
- L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Bilder &copy; Esri'})
-];
-let layerIdx=0;layers[0].addTo(map);
-$('layerBtn').addEventListener('click',()=>{map.removeLayer(layers[layerIdx]);layerIdx=(layerIdx+1)%2;layers[layerIdx].addTo(map)});
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende'}).addTo(map);
 const tourLayer=L.layerGroup().addTo(map);
-let segs=[];
+let weg={line:[],segs:[]},dots=[]; // gefahrene Linie der gewählten Tour, kleine Streckenpunkte
+const dotSize=()=>{const z=map.getZoom();return z<8?2.5:z<10?3.5:5};
+map.on('zoomend',()=>{for(const d of dots)d.setRadius(dotSize())});
 function badge(p,text,c,w){L.marker(p,{icon:L.divIcon({className:'',html:'<div class="num" style="background:'+c+';width:'+w+'px;height:26px">'+text+'</div>',iconSize:[w,26],iconAnchor:[w/2,13]}),interactive:false,keyboard:false}).addTo(tourLayer)}
 function drawMap(t){
- tourLayer.clearLayers();segs=segments(t);
- L.polyline(t.pts,{color:'#fff',weight:9,opacity:.85}).addTo(tourLayer);
- segs.forEach(([a,b],k)=>{if(b>a)L.polyline(t.pts.slice(a,b+1),{color:color(k),weight:5}).bindTooltip('Etappe '+(k+1),{sticky:true}).addTo(tourLayer)});
- t.stops.forEach(s=>{if(s.lat==null||(!s.extra&&!editing))return;
-  L.circleMarker([s.lat,s.lon],s.extra?{radius:8,color:"#fff",weight:2,fillColor:"#e8a400",fillOpacity:1}:{radius:2,weight:0,fillColor:"#fff",fillOpacity:.9}).bindTooltip(s.name,{permanent:!!s.extra,direction:'right'}).addTo(tourLayer)});
- if(editing)for(const s of t.offen)L.circleMarker([s.lat,s.lon],{radius:9,color:'#e8a400',weight:4,fillColor:'#fff',fillOpacity:1}).bindTooltip(s.name+' (nicht zugeordnet)',{permanent:true,direction:'right'}).addTo(tourLayer);
- if(!t.pts.length)return;
- if(!t.rundtour)badge(t.pts[t.pts.length-1],'Ziel',color(segs.length-1),40);
- for(let k=segs.length-1;k>=0;k--)if(segs[k][1]>segs[k][0])badge(t.pts[segs[k][0]],k+1,color(k),26);
+ tourLayer.clearLayers();dots=[];weg=compose(t);
+ const{line,segs}=weg;
+ L.polyline(line,{color:'#fff',weight:9,opacity:.85}).addTo(tourLayer);
+ segs.forEach(([a,b],k)=>{if(b>a)L.polyline(line.slice(a,b+1),{color:color(k),weight:5}).bindTooltip('Etappe '+(k+1),{sticky:true}).addTo(tourLayer)});
+ const n=t.stops.length;
+ t.stops.forEach((s,i)=>{if(s.lat==null||s.extra)return;
+  dots.push(L.circleMarker([s.lat,s.lon],{radius:dotSize(),color:color(legAt(i,n)),weight:2,fillColor:'#fff',fillOpacity:1}).bindTooltip(s.name,{direction:'top'}).addTo(tourLayer))});
+ for(const s of t.stops)if(s.extra)L.circleMarker([s.lat,s.lon],{radius:8,color:'#fff',weight:2,fillColor:'#e8a400',fillOpacity:1}).bindTooltip(s.name,{permanent:true,direction:'top',offset:[0,-7]}).addTo(tourLayer);
+ if(editing)for(const s of t.offen)L.circleMarker([s.lat,s.lon],{radius:9,color:'#e8a400',weight:4,fillColor:'#fff',fillOpacity:1}).bindTooltip(s.name+' (nicht zugeordnet)',{permanent:true,direction:'top',offset:[0,-8]}).addTo(tourLayer);
+ if(!line.length)return;
+ if(!t.rundtour)badge(line[line.length-1],'Ziel',color(segs.length-1),40);
+ for(let k=segs.length-1;k>=0;k--)if(segs[k][1]>segs[k][0])badge(line[segs[k][0]],k+1,color(k),26);
 }
-const fitTo=(pts,animate)=>{if(pts.length)map.fitBounds(L.latLngBounds(pts),{padding:[30,30],animate:!!animate})};
+let ausschnitt=null; // zuletzt automatisch gewählter Ausschnitt; null, sobald jemand die Karte selbst bewegt
+for(const e of['pointerdown','wheel'])$('map').addEventListener(e,()=>{ausschnitt=null},{passive:true,capture:true});
+const fitTo=(pts,animate)=>{ausschnitt=pts;if(pts.length)map.fitBounds(L.latLngBounds(pts),{padding:[30,30],animate:!!animate})};
 
 /* ---------- Reiter ---------- */
 let tab='touren';
@@ -283,12 +332,53 @@ function setTab(name){
  tab=name;const d=name==='details';
  $('pTouren').classList.toggle('hide',d);$('pDetails').classList.toggle('hide',!d);
  $('tabTouren').setAttribute('aria-selected',!d);$('tabDetails').setAttribute('aria-selected',d);
- setMin(false);renderSave();
+ if(sheet==='min')setSheet('mid');renderSave();
 }
-function setMin(on){if($('side').classList.contains('min')===on)return;$('side').classList.toggle('min',on);map.invalidateSize()}
+/* Jalousie (Handy): Menü nach unten wischen = große Karte, nach oben = großes Menü */
+let sheet='mid',pull=null,pulled=0;
+const phone=matchMedia('(max-width:800px)');
+function setSheet(s){
+ const e=$('side');sheet=s;e.classList.remove('pull');e.style.height='';e.classList.toggle('min',s==='min');e.classList.toggle('max',s==='max');
+ $('grab').setAttribute('aria-label',s==='min'?'Menü öffnen':'Karte vergrößern');
+ setTimeout(()=>{if(ausschnitt)fitTo(ausschnitt)},260);
+}
+new ResizeObserver(()=>map.invalidateSize({pan:false})).observe($('mapwrap'));
+function pullStart(y){pull={y0:y,h0:$('side').offsetHeight,y,t:performance.now(),v:0,on:false}}
+function pullMove(y){
+ const p=pull,e=$('side');if(!p.on){if(Math.abs(y-p.y0)<6)return;p.on=true;e.classList.add('pull');e.classList.remove('min')}
+ const t=performance.now();if(t>p.t){p.v=.6*(y-p.y)/(t-p.t)+.4*p.v;p.t=t;p.y=y}
+ e.style.height=Math.max(58,Math.min(innerHeight*.88,p.h0+p.y0-y))+'px';
+}
+function pullEnd(){
+ const p=pull;pull=null;if(!p||!p.on)return;pulled=performance.now();
+ const h=$('side').offsetHeight,stops=[['min',58],['mid',innerHeight*.56],['max',innerHeight*.88]],v=performance.now()-p.t>120?0:p.v;
+ let ziel;
+ if(v>.35)ziel=stops.filter(s=>s[1]<h).pop()||stops[0];
+ else if(v<-.35)ziel=stops.find(s=>s[1]>h)||stops[2];
+ else ziel=stops.reduce((a,b)=>Math.abs(b[1]-h)<Math.abs(a[1]-h)?b:a);
+ setSheet(ziel[0]);
+}
+$('head').addEventListener('pointerdown',e=>{if(phone.matches&&!pull&&!e.button){pullStart(e.clientY);pull.id=e.pointerId}});
+addEventListener('pointermove',e=>{if(pull&&pull.id===e.pointerId)pullMove(e.clientY)});
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(pull&&pull.id===e.pointerId)pullEnd()});
+// nach dem Wischen keinen Klick auf Reiter oder Griff auslösen; Tippen auf den Kopf öffnet das Menü wieder
+$('head').addEventListener('click',e=>{
+ if(performance.now()-pulled<350){e.stopPropagation();e.preventDefault();return}
+ if(phone.matches&&(sheet==='min'||e.target.closest('#grab'))){e.stopPropagation();setSheet(sheet==='min'?'mid':'min')}
+},true);
+// auch aus der Liste heraus: wenn sie ganz oben steht und man weiter nach unten wischt
+$('pane').addEventListener('touchstart',e=>{
+ if(!phone.matches||pull||drag||e.touches.length>1||$('pane').scrollTop>0||e.target.closest('.grip,textarea,input,select'))return;
+ pullStart(e.touches[0].clientY);pull.x0=e.touches[0].clientX;pull.liste=true;
+},{passive:true});
+$('pane').addEventListener('touchmove',e=>{
+ if(!pull?.liste)return;const y=e.touches[0].clientY,dy=y-pull.y0;
+ if(!pull.on&&(dy<0||Math.abs(e.touches[0].clientX-pull.x0)>Math.abs(dy))){pull=null;return}
+ if(e.cancelable)e.preventDefault();pullMove(y);
+},{passive:false});
+for(const n of['touchend','touchcancel'])$('pane').addEventListener(n,()=>{if(pull?.liste)pullEnd()});
 $('tabTouren').addEventListener('click',()=>setTab('touren'));
 $('tabDetails').addEventListener('click',()=>setTab('details'));
-$('grab').addEventListener('click',()=>setMin(!$('side').classList.contains('min')));
 
 /* ---------- Anzeige ---------- */
 function showTour(fit){
@@ -296,17 +386,19 @@ function showTour(fit){
  if(!t){tourLayer.clearLayers();setTab('touren');return}
  document.title=t.name+' · Motorradtouren';
  $('tname').textContent=t.name;
- const m=[['Länge',t.km+' km']];if(t.dauer)m.push(['Fahrzeit',t.dauer]);if(t.rundtour)m.push(['','Rundtour']);
+ $('desc').textContent=t.beschreibung||'';
+ drawMap(t);renderMeta(t);renderLegs();renderSave();
+ if(fit)fitTo(weg.line);
+}
+function renderMeta(t){
+ const m=[['Länge',weg.km+' km']];if(weg.dauer)m.push(['Fahrzeit',weg.dauer]);if(t.rundtour)m.push(['','Rundtour']);
  const extras=t.stops.filter(s=>s.extra).length;if(extras)m.push(['Zwischenstopps',extras]);
  $('meta').replaceChildren(...m.map(([k,v])=>el('span',null,k?k+' ':'',el('b',{textContent:v}))));
- $('desc').textContent=t.beschreibung||'';
- drawMap(t);renderLegs();renderSave();
- if(fit)fitTo(t.pts);
 }
 function renderList(){
- $('tours').replaceChildren(...tours.map(t=>{
-  const a=el('a',{href:'#'+t.id},el('b',{textContent:t.name}),el('small',{textContent:t.km+' km'+(t.rundtour?' · Rundtour':'')+(t.dauer?' · '+t.dauer:'')+(editing&&t.offen.length?' · '+t.offen.length+' Stopp'+(t.offen.length>1?'s':'')+' nicht zugeordnet':'')}));
-  a.addEventListener('click',e=>{if(location.hash===a.hash){e.preventDefault();pickFromHash()}});
+ $('tours').replaceChildren(...tours.map(t=>{const w=compose(t);
+  const a=el('a',{href:'#'+t.id},el('b',{textContent:t.name}),el('small',{textContent:w.km+' km'+(t.rundtour?' · Rundtour':'')+(w.dauer?' · '+w.dauer:'')+(editing&&t.offen.length?' · '+t.offen.length+' Stopp'+(t.offen.length>1?'s':'')+' nicht zugeordnet':'')}));
+  a.addEventListener('click',e=>{e.preventDefault();history.replaceState(null,'',a.hash);pickFromHash()});
   const x=el('button',{className:'ed x',type:'button',textContent:'✕',title:'Tour löschen'});x.setAttribute('aria-label','„'+t.name+'“ löschen');
   x.addEventListener('click',()=>delTour(t));
   return el('li',{className:t.id===cur?'on':''},a,x)}));
@@ -334,7 +426,7 @@ function renderLegs(){
   const list=el('ul',{className:'stops'},...part.map((s,j)=>stopRow(s,legStart(k,t.stops.length)+j)));
   const box=el('div',{className:'stage'},head,el('div',{className:'in'},el('a',{className:'btn',target:'_blank',rel:'noopener',href:gmUrl(part),textContent:'Google Maps öffnen ▸'}),list));
   box.dataset.k=k;box.style.setProperty('--c',color(k));toggleStage(box,open.has(k));
-  head.addEventListener('click',()=>{const on=!open.has(k);toggleStage(box,on);if(on&&segs[k])fitTo([...t.pts.slice(segs[k][0],segs[k][1]+1),...part.filter(s=>s.lat!=null).map(s=>[s.lat,s.lon])],true)});
+  head.addEventListener('click',()=>{const on=!open.has(k);toggleStage(box,on);if(on&&weg.segs[k])fitTo([...weg.line.slice(weg.segs[k][0],weg.segs[k][1]+1),...part.filter(s=>s.lat!=null).map(s=>[s.lat,s.lon])],true)});
   return box}));
  $('offenHint').textContent=t.offen.length?'Am ☰ in die passende Etappe ziehen.':'Alles zugeordnet. Neue Zwischenstopps erscheinen hier.';
  $('offen').replaceChildren(...t.offen.map(s=>stopRow(s,-1,legs.length)));
@@ -362,7 +454,8 @@ function moveStop(key,to){
   if(to.i!=null)at=from>=0&&to.i>from?to.i-1:to.i;
   else{const n=t.stops.length,pos=i=>from>=0&&from<i?i-1:i;
    const lo=Math.max(1,pos(legStart(to.stage,n))),hi=Math.min(stops.length-1,pos(legStart(to.stage+1,n)));let best=Infinity;at=Math.min(lo,stops.length);
-   for(let i=lo;i<=hi;i++){const c=dist(stops[i-1],s)+dist(s,stops[i])-dist(stops[i-1],stops[i]);if(c<best){best=c;at=i}}}
+   const drin=i=>legAt(i,stops.length+1)===to.stage,streng=Array.from({length:hi-lo+1},(_,j)=>lo+j).some(drin); // möglichst wirklich in der gewählten Etappe
+   for(let i=lo;i<=hi;i++){if(streng&&!drin(i))continue;const c=dist(stops[i-1],s)+dist(s,stops[i])-dist(stops[i-1],stops[i]);if(c<best){best=c;at=i}}}
   stops.splice(at,0,s);
  }
  if(at===from&&from>=0)return;
@@ -502,9 +595,9 @@ function watchJobs(fresh){if(fresh)jobUntil=Date.now()+5*60e3;checkJobs();if(!jo
 /* ---------- Start ---------- */
 function pickFromHash(){
  const id=decodeURIComponent(location.hash.slice(1)),ok=tours.some(t=>t.id===id);
- if(ok&&id!==cur){open.clear();$('pane').scrollTop=0}
+ if(ok&&id!==cur)open.clear();
  cur=ok?id:(tour()?cur:tours[0]?.id||null);
- setTab(ok?'details':'touren');showTour(true);
+ showTour(true); // bleibt auf der Auswahl, die Etappen zeigt der Reiter „Details“
 }
 addEventListener('hashchange',pickFromHash);
 // Beim Bearbeiten direkt aus dem Projekt laden: die veröffentlichte Datei hinkt ein, zwei Minuten hinterher
@@ -520,7 +613,7 @@ async function loadTours(quiet){
   tours=list.map(prep);
   if(first){say(tours.length?'':'Noch keine Touren.');pickFromHash();return}
   const neu=tours.find(t=>!known.has(t.id));
-  if(neu&&tab==='touren'){cur=neu.id;open.clear();history.replaceState(null,'','#'+neu.id);setTab('details');showTour(true);say('Neue Tour „'+neu.name+'“ ist da.');return}
+  if(neu&&tab==='touren'){cur=neu.id;open.clear();history.replaceState(null,'','#'+neu.id);showTour(true);say('Neue Tour „'+neu.name+'“ ist da.');return}
   if(!tour())cur=tours[0]?.id||null;
   showTour(false);
   if(neu||(tour()?.offen.length||0)>offenVorher||!quiet)say(neu?'Neue Tour „'+neu.name+'“ ist da.':(tour()?.offen.length||0)>offenVorher?'Neuer Zwischenstopp ist da: unten bei „Noch nicht zugeordnet“.':'Erledigt ✓');

@@ -56,6 +56,30 @@ function Set-Anordnung($t, $plan) {
   $rest = @($offen | ForEach-Object { [pscustomobject][ordered]@{ name = $_.name; lat = $_.lat; lon = $_.lon; exact = $true; extra = $true; sid = $(if ($_.sid) { $_.sid } else { New-Sid }) } })
   $t | Add-Member -NotePropertyName offen -NotePropertyValue $rest -Force }
 
+# Führt die Strecke durch die Zwischenstopps: Straßenroute "Punkt davor -> Stopp(s) -> Punkt danach",
+# genau wie Google Maps die Etappe fährt. Ergebnis in $t.umwege, die Seite ersetzt damit das alte Stück.
+# Gibt zurück, wie viele Stücke nicht berechnet werden konnten.
+function Set-Umwege($t) {
+  try { [Net.ServicePointManager]::SecurityProtocol = 'SystemDefault' } catch {}
+  $inv = [Globalization.CultureInfo]::InvariantCulture
+  $alt = @{}; if ($t.PSObject.Properties['umwege']) { foreach ($u in @($t.umwege | Where-Object { $_ })) { $alt[$u.key] = $u } }
+  $list = @($t.stops); $neu = New-Object System.Collections.ArrayList; $fehlt = 0; $i = 0
+  while ($i -lt $list.Count) {
+    if (-not $list[$i].extra) { $i++; continue }
+    $von = [math]::Max(0, $i - 1); while ($i -lt $list.Count -and $list[$i].extra) { $i++ }
+    $teil = @($list[$von..([math]::Min($i, $list.Count - 1))])
+    $key = @($teil | ForEach-Object { Get-CoordKey $_ }) -join ';'
+    if ($alt[$key]) { [void]$neu.Add($alt[$key]); continue }
+    $weg = @($teil | ForEach-Object { ([double]$_.lon).ToString('0.#####', $inv) + ',' + ([double]$_.lat).ToString('0.#####', $inv) }) -join ';'
+    $r = $null
+    foreach ($dienst in 'https://router.project-osrm.org', 'https://routing.openstreetmap.de/routed-car') {
+      try { $r = Invoke-RestMethod "$dienst/route/v1/driving/${weg}?overview=full&geometries=polyline" -TimeoutSec 20 -UserAgent 'route-import/1.0'
+        if ($r.code -eq 'Ok') { break } else { $r = $null } } catch { $r = $null } }
+    if (-not $r) { $fehlt++; continue }
+    [void]$neu.Add([pscustomobject][ordered]@{ key = $key; km = [math]::Round($r.routes[0].distance / 1000, 1); min = [int][math]::Round($r.routes[0].duration / 60); track = $r.routes[0].geometry }) }
+  $t | Add-Member -NotePropertyName umwege -NotePropertyValue @($neu) -Force
+  return $fehlt }
+
 if ($Liste) { $tours | ForEach-Object { "{0} | {1} | {2} km | {3} Wegpunkte" -f $_.id, $_.name, $_.km, @($_.stops).Count }; return }
 
 if ($Tour) {
@@ -74,6 +98,8 @@ if ($Tour) {
       $t.stops = @(foreach ($s in $old.stops) { if ($s.extra) { $s } else { $neu[$i]; $i++ } })
     } else { $offen = @($extra) + @($offen) }
     if ($offen.Count) { $t | Add-Member -NotePropertyName offen -NotePropertyValue @($offen) -Force } }
+  if ($old -and $old.PSObject.Properties['umwege']) { $t | Add-Member -NotePropertyName umwege -NotePropertyValue @($old.umwege) -Force }
+  [void](Set-Umwege $t)
   $tours = @($t) + @($tours | Where-Object { $_.id -ne $id })
   Save-Tours $tours
   "TOUR $id | $($t.name) | $($t.km) km"
@@ -97,8 +123,9 @@ if ($Anordnen) {
   $t = $tours | Where-Object { $_.id -eq $Anordnen }
   if (-not $t) { throw "Tour '$Anordnen' nicht gefunden." }
   Set-Anordnung $t ($Plan | ConvertFrom-Json)
+  $fehlt = Set-Umwege $t
   Save-Tours $tours
-  "ANGEORDNET '$($t.name)': $(@($t.stops | Where-Object { $_.extra }).Count) Zwischenstopp(s) in Etappen, $(@(Get-Offen $t).Count) nicht zugeordnet"
+  "ANGEORDNET '$($t.name)': $(@($t.stops | Where-Object { $_.extra }).Count) Zwischenstopp(s) in Etappen, $(@(Get-Offen $t).Count) nicht zugeordnet$(if ($fehlt) { ". Achtung: $fehlt Umweg(e) konnten nicht berechnet werden, dort ist die Linie gerade" })"
   return
 }
 if ($Loeschen) {

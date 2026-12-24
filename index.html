@@ -107,53 +107,54 @@ body.dragging .src{opacity:.35}
  #saveBar b{display:none}
 }
 
-/* Intro beim ersten Besuch: fünf Motorräder fahren versetzt von rechts nach links */
-#intro{position:fixed;inset:0;z-index:3000;overflow:hidden;background:#efe7da;cursor:pointer;transition:opacity .45s;--h:min(62vw,36vh,330px);--d:4s}
+/* Intro beim ersten Besuch: die fünf Motorräder fahren als Gruppe von rechts nach links.
+   --u ist ein Bildpunkt der Vorlage (GIF 960x360), alle Maße darin sind von dort übernommen. */
+#intro{position:fixed;inset:0;z-index:3000;overflow:hidden;background:#f7f7f6;cursor:pointer;transition:opacity .45s;--u:calc(min(46vw,32vh,280px)/150)}
 #intro.weg{opacity:0;pointer-events:none}
-#intro .bg{position:absolute;inset:-4%;background:url(intro/bg.webp) 70% 50%/cover;opacity:.34;filter:saturate(.75)}
-#intro .boden{position:absolute;left:0;right:0;bottom:0;height:42%;background:linear-gradient(#efe7da00,#d8cbb8 45%)}
 #intro h2{position:absolute;left:0;right:0;top:15%;text-align:center;color:#12506b;font-size:clamp(38px,9vw,76px);opacity:0}
-#intro .rad{position:absolute;left:0;bottom:21%;height:var(--h);will-change:transform;opacity:0}
-#intro .rad.fern{bottom:calc(21% + var(--h)*.42);height:calc(var(--h)*.86)}
-#intro .rad img{display:block;height:100%;width:auto;position:relative}
-#intro .rad::before{content:"";position:absolute;left:4%;right:-6%;bottom:-3%;height:15%;border-radius:50%;background:radial-gradient(closest-side,#0007,#0000)}
-#intro .rad i{position:absolute;right:-34%;bottom:-2%;width:52%;height:34%;border-radius:50%;background:radial-gradient(closest-side,#fffaf0e6,#fffaf000)}
-#intro .rad i+i{right:-62%;bottom:2%;width:46%;height:26%;opacity:.7}
-#intro button{position:absolute;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:#fffdf8;color:#1d2327;border-color:#ddd6c8}
+#intro .strasse{position:absolute;left:0;right:0;top:calc(58vh - 239*var(--u));height:calc(320*var(--u))}
+#intro .rand{position:absolute;left:0;right:0;top:calc(238*var(--u));height:2px;background:#d8d9d8}
+#intro .striche{position:absolute;left:calc(-150*var(--u));right:0;top:calc(303*var(--u));height:calc(4*var(--u));background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 4'%3E%3Crect width='63' height='4' rx='2' fill='%23d8d9d8'/%3E%3C/svg%3E") 0 0/calc(150*var(--u)) 100% repeat-x}
+#intro .zug{position:absolute;left:0;top:0;width:calc(716*var(--u));height:100%;transform:translate3d(101vw,0,0);will-change:transform}
+#intro .rad{position:absolute;left:calc(var(--x)*var(--u));top:calc(var(--y)*var(--u));width:calc(var(--b)*var(--u))}
+#intro .rad img{display:block;width:100%;height:auto;position:relative}
+#intro .rad::before{content:"";position:absolute;left:-3%;right:-3%;bottom:calc(-7*var(--u));height:calc(17*var(--u));border-radius:50%;background:radial-gradient(closest-side,#0005,#0000)}
+#intro button{position:absolute;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:#fff;color:#1d2327;border-color:#d8d9d8}
 #intro.los h2{animation:introTitel .7s .1s ease-out forwards}
-#intro.los .rad{animation:introFahrt var(--d) linear var(--w) both}
-#intro.los .rad img{animation:introRuckeln .34s ease-in-out infinite alternate}
-#intro.los .rad i{animation:introStaub .5s ease-out infinite}
-#intro.los .rad i+i{animation-delay:.25s}
+#intro.los .zug{animation:introFahrt 6s linear both}
+#intro.los .striche{animation:introStriche 1.1s linear infinite}
+#intro.los .rad img{animation:introRuckeln .3s ease-in-out infinite alternate}
+#intro.los .rad:nth-child(even) img{animation-delay:-.17s}
 @keyframes introTitel{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-@keyframes introFahrt{from{opacity:1;transform:translate3d(108vw,-7vh,0) scale(.86)}to{opacity:1;transform:translate3d(-165%,5vh,0) scale(1.1)}}
-@keyframes introRuckeln{from{transform:translateY(0) rotate(-.4deg)}to{transform:translateY(-1.2%) rotate(.4deg)}}
-@keyframes introStaub{from{transform:scale(.6);opacity:.9}to{transform:translateX(30%) scale(1.25);opacity:.1}}
+@keyframes introFahrt{from{transform:translate3d(101vw,0,0)}to{transform:translate3d(-102%,0,0)}}
+@keyframes introStriche{to{transform:translate3d(calc(150*var(--u)),0,0)}}
+@keyframes introRuckeln{from{transform:translateY(0)}to{transform:translateY(-.7%)}}
 </style>
 </head>
 <body>
 <script>
-/* Intro: einmal pro Gerät, danach nie wieder. Nochmal ansehen: ?intro an die Adresse hängen. */
+/* Intro: einmal pro Gerät, danach nie wieder. Nochmal ansehen: ?intro an die Adresse hängen.
+   Nach einem neuen Intro FASSUNG erhöhen, dann sehen es alle wieder genau einmal. */
 (()=>{
- const immer=new URLSearchParams(location.search).has('intro');let gesehen=true;
- try{gesehen=localStorage.getItem('touren-intro')==='1'}catch{}
+ const FASSUNG='2',immer=new URLSearchParams(location.search).has('intro');let gesehen=true;
+ try{gesehen=localStorage.getItem('touren-intro')===FASSUNG}catch{}
  if(!immer&&(gesehen||matchMedia('(prefers-reduced-motion:reduce)').matches))return;
  const box=document.createElement('div');box.id='intro';
- const versatz=.68; // Sekunden zwischen den Motorrädern
- box.innerHTML='<div class="bg"></div><div class="boden"></div><h2>Motorradtouren</h2>'
-  // hintere Spur zuerst, damit die vordere davor fährt
-  +[2,4,1,3,5].map(n=>'<div class="rad'+(n%2?'':' fern')+'" style="--w:'+((n-1)*versatz).toFixed(2)+'s"><i></i><i></i><img alt="" src="intro/m'+n+'.webp"></div>').join('')
-  +'<button type="button">Überspringen</button>';
+ // Bild, links, oben, Breite (Maße aus der Vorlage)
+ const raeder=[['g1',0,150.8,185.3],['g2',185.2,169,148],['g3',333.2,176.8,129.3],['g4',467.2,170.8,125.3],['g5',595.2,168.8,117.3]];
+ box.innerHTML='<h2>Motorradtouren</h2><div class="strasse"><div class="rand"></div><div class="striche"></div><div class="zug">'
+  +raeder.map(([n,x,y,b])=>`<div class="rad" style="--x:${x};--y:${y};--b:${b}"><img alt="" src="intro/${n}.webp"></div>`).join('')
+  +'</div></div><button type="button">Überspringen</button>';
  document.body.append(box);
  let fertig=false;
- const ende=()=>{if(fertig)return;fertig=true;try{localStorage.setItem('touren-intro','1')}catch{}
+ const ende=()=>{if(fertig)return;fertig=true;try{localStorage.setItem('touren-intro',FASSUNG)}catch{}
   removeEventListener('keydown',ende);box.classList.add('weg');setTimeout(()=>box.remove(),500)};
  box.addEventListener('click',ende);addEventListener('keydown',ende);
  // erst losfahren, wenn alle Bilder da sind; bei sehr langsamem Netz ohne Intro weiter
  const zuLangsam=setTimeout(ende,5000);
  Promise.all([...box.querySelectorAll('img')].map(i=>i.decode())).then(()=>{
   clearTimeout(zuLangsam);if(fertig)return;box.classList.add('los');
-  [...box.querySelectorAll('.rad')].pop().addEventListener('animationend',e=>{if(e.animationName==='introFahrt')ende()});
+  box.querySelector('.zug').addEventListener('animationend',e=>{if(e.animationName==='introFahrt')ende()});
  }).catch(ende);
 })();
 </script>

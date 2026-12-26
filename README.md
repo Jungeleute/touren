@@ -16,6 +16,7 @@ Eine Etappe hat höchstens 10 Punkte, mehr nimmt ein Google-Maps-Link nicht an.
 .\tools\touren.ps1 -Stopp 'https://maps.app.goo.gl/...' -TourId XXXX -Name 'Tanken'
 .\tools\touren.ps1 -Anordnen XXXX -Plan '{"stopps":[{"key":"...","nach":3}],"offen":[],"weg":[]}'
 .\tools\touren.ps1 -Umbenennen XXXX -Name 'Alpenrunde'
+.\tools\touren.ps1 -Gruppieren -Plan '{"gruppen":[{"name":"Berlin","touren":["XXXX"]},{"name":"","touren":["YYYY"]}]}'
 .\tools\touren.ps1 -Loeschen XXXX
 .\tools\touren.ps1 -Liste
 ```

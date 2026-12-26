@@ -43,13 +43,18 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 .job{display:flex;gap:8px;align-items:center;font-size:15px;padding:6px 0;border-bottom:1px solid var(--line)}
 .job a{color:var(--red);font-weight:600}
 .meta{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--mute);margin:6px 0}.meta b{color:var(--ink);white-space:nowrap}
-.desc{color:var(--mute);font-size:15px;margin:0 0 8px}.desc:empty{display:none}
+
 
 .tours{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.tours li{display:flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding-right:4px}
+.tours li{position:relative;display:flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding-right:4px}
 .tours a{display:block;flex:1;padding:10px 14px;color:var(--ink);text-decoration:none;min-height:44px;overflow-wrap:anywhere}
 .tours small{display:block;color:var(--mute)}
-.tours li .x{border:0;width:40px}.edit .tours li{gap:0}.edit .tours a{padding-right:4px}
+.tours li .x{border:0;width:40px}.edit .tours li{gap:0}.edit .tours a{padding-right:4px;padding-left:2px}
+/* Gruppen */
+.grp{position:relative}.grp+.grp{margin-top:18px}
+.gh{display:flex;align-items:center;margin-bottom:6px}.gh h3{flex:1;margin:0;overflow-wrap:anywhere}.gh .x{border:0;width:40px}
+#tours .grip{width:34px}
+.leer{border:2px dashed var(--line);border-radius:10px;padding:12px 14px;color:var(--mute);font-size:14px}
 .tours li.on{border-color:var(--red);box-shadow:inset 5px 0 0 var(--red)}.tours li.on b{color:var(--red)}
 .x{width:44px;padding:0;flex:none;color:var(--red);font-size:18px;background:transparent}
 .x:hover{background:var(--red);color:#fff;border-color:var(--red)}
@@ -80,9 +85,10 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 /* Ziehen */
 body.dragging,body.dragging *{cursor:grabbing!important}
 body.dragging .src{opacity:.35}
-.stops li.dropb::before,.stops li.dropa::after{content:"";position:absolute;left:0;right:0;height:4px;border-radius:2px;background:var(--stop)}
+li.dropb::before,li.dropa::after,.grp.dropb::before,.grp.dropa::after{content:"";position:absolute;left:0;right:0;height:4px;border-radius:2px;background:var(--stop)}
 .stops li.dropb::before{top:-4px}.stops li.dropa::after{bottom:-4px}
-.stage.over,#offenBox.over{outline:4px solid var(--stop);outline-offset:1px}
+.tours li.dropb::before{top:-7px}.tours li.dropa::after{bottom:-7px}.grp.dropb::before{top:-11px}.grp.dropa::after{bottom:-11px}
+.stage.over,#offenBox.over,.grp.over .leer{outline:4px solid var(--stop);outline-offset:1px}
 #ghost{position:fixed;left:0;top:0;z-index:2000;pointer-events:none;background:var(--stop);color:#1d2327;font-weight:600;padding:8px 14px;border-radius:10px;box-shadow:0 4px 14px #0006;max-width:240px}
 .flash{animation:flash 1.6s}@keyframes flash{0%,60%{background:var(--stop);color:#1d2327}}
 
@@ -104,7 +110,7 @@ body.dragging .src{opacity:.35}
  #grab{display:grid;place-items:center;width:100%;min-height:22px;border:0;padding:0;background:none}
  #grab::before{content:"";width:44px;height:5px;border-radius:3px;background:var(--mute);opacity:.5}
  /* rechts bleibt ein freier Streifen zum Scrollen */
- #legs,#offenBox,.tours{width:76%}
+ #legs,#offenBox,#tours{width:76%}
  #saveBar b{display:none}
 }
 
@@ -173,7 +179,8 @@ body.dragging .src{opacity:.35}
   <div class="ed" id="jobs"></div>
 
   <section id="pTouren" role="tabpanel" aria-labelledby="tabTouren">
-   <ul class="tours" id="tours"></ul>
+   <div id="tours"></div>
+   <button class="ed" id="grpNew" type="button" style="margin-top:12px">+ Neue Gruppe</button>
    <div class="card ed">
     <h2>Neue Tour</h2>
     <form id="tourForm" class="field" style="margin-top:8px">
@@ -199,7 +206,6 @@ body.dragging .src{opacity:.35}
   <section id="pDetails" class="hide" role="tabpanel" aria-labelledby="tabDetails">
    <h2 id="tname"></h2>
    <div class="meta" id="meta"></div>
-   <p class="desc" id="desc"></p>
    <h3 id="legsTitle">Etappen in Google Maps</h3>
    <div id="legs"></div>
    <div id="offenBox" class="ed">
@@ -351,6 +357,64 @@ function setDraft(t,stops,offen,weg){
  drafts[t.id]={plan:planOf(stops,offen,[...(drafts[t.id]?.plan.weg||[]),...(weg||[])]),sent:0};saveDrafts();arrange(t);
 }
 
+/* ---------- Gruppen und Reihenfolge der Touren ----------
+   Gespeichert ist beides in tours.json: Feld "gruppe" und die Reihenfolge der Touren. Touren ohne Gruppe stehen am Ende.
+   Ein Entwurf ist eine Liste [{name,touren:[id]}], der letzte Eintrag (name '') sind die Touren ohne Gruppe.
+   tools/touren.ps1 (-Gruppieren) wendet dieselbe Liste an. */
+const GRUPPEN='touren-gruppen';
+let gruppen=[],basisListe=[],listDraft=null;try{listDraft=JSON.parse(localStorage.getItem(GRUPPEN))}catch{}
+const saveListe=()=>listDraft?localStorage.setItem(GRUPPEN,JSON.stringify(listDraft)):localStorage.removeItem(GRUPPEN);
+function gruppenVon(list,plan){
+ const rest=[...list],out=(plan||[]).map(g=>({name:g.name,touren:g.touren.map(id=>{const i=rest.findIndex(t=>t.id===id);return i<0?null:rest.splice(i,1)[0]}).filter(Boolean)}));
+ if(!out.some(g=>!g.name))out.push({name:'',touren:[]});
+ for(const t of rest){const name=t.gruppe||'';let g=out.find(g=>g.name===name);if(!g)out.splice(out.length-1,0,g={name,touren:[]});g.touren.push(t)}
+ return out;
+}
+const sigGruppen=g=>JSON.stringify(g.filter(x=>x.touren.length).map(x=>[x.name,x.touren.map(t=>t.id)]));
+function ordne(){
+ const basis=gruppenVon(basisListe);gruppen=basis;
+ if(editing&&listDraft){gruppen=gruppenVon(basisListe,listDraft.plan);
+  if(sigGruppen(gruppen)===sigGruppen(basis)&&(listDraft.sent||gruppen.every(g=>!g.name||g.touren.length))){listDraft=null;saveListe();gruppen=basis} // schon übernommen oder rückgängig gemacht
+  else if(listDraft.sent&&Date.now()-listDraft.sent>36e5){listDraft.sent=0;saveListe()}}                                                       // nie angekommen: wieder anbieten
+ tours=gruppen.flatMap(g=>g.touren);
+}
+function setGruppen(neu){
+ listDraft={plan:neu.map(g=>({name:g.name,touren:g.touren.map(t=>t.id)})),sent:0};saveListe();ordne();renderList();renderSave();
+}
+const kopie=()=>gruppen.map(g=>({name:g.name,touren:[...g.touren]}));
+function gruppenName(frage,alt){
+ const nm=(prompt(frage,alt||'')||'').replace(/\s+/g,' ').trim().slice(0,40);if(!nm||nm===alt)return'';
+ if(gruppen.some(g=>g.name&&g.name!==alt&&g.name.toLowerCase()===nm.toLowerCase())){say('Eine Gruppe „'+nm+'“ gibt es schon.',true);return''}
+ return nm;
+}
+function neueGruppe(){
+ const nm=gruppenName('Name der neuen Gruppe, z. B. Favoriten oder Berliner Touren:');if(!nm)return;
+ const neu=kopie();neu.splice(neu.length-1,0,{name:nm,touren:[]});setGruppen(neu);
+ say('Gruppe „'+nm+'“ ist angelegt. Zieh jetzt Touren am ☰ hinein.');zeigeZeile('[data-g="'+(neu.length-2)+'"]');
+}
+function gruppeUmbenennen(i){const nm=gruppenName('Neuer Name der Gruppe:',gruppen[i].name);if(nm){const neu=kopie();neu[i].name=nm;setGruppen(neu)}}
+function gruppeAufloesen(i){
+ const g=gruppen[i];if(g.touren.length&&!confirm('Gruppe „'+g.name+'“ auflösen? Die Touren bleiben erhalten.'))return;
+ const neu=kopie();neu.splice(i,1);neu[neu.length-1].touren.unshift(...g.touren);setGruppen(neu);
+}
+function zeigeZeile(sel){const z=$('tours').querySelector(sel);if(z){z.classList.add('flash');z.scrollIntoView({block:'nearest'})}}
+// Ziel beim Ziehen allein aus der Höhe bestimmen: Tour -> {g,i}, ganze Gruppe -> {g}
+function zielListe(d,y){
+ const alle=[...$('tours').querySelectorAll('.grp')],mitte=n=>{const r=n.getBoundingClientRect();return r.top+r.height/2};
+ const marke=(list,i)=>{if(i<list.length)list[i].classList.add('dropb');else list[list.length-1].classList.add('dropa')};
+ if(d.art==='gruppe'){const benannt=alle.filter(s=>gruppen[+s.dataset.g].name),i=benannt.filter(s=>mitte(s)<y).length;marke(benannt,i);d.to={g:i};return}
+ const sec=alle.filter(s=>s.getBoundingClientRect().top<=y).pop()||alle[0],zeilen=[...sec.querySelectorAll('.tours li')];
+ const i=zeilen.filter(z=>mitte(z)<y).length;if(zeilen.length)marke(zeilen,i);else sec.classList.add('over');
+ d.to={g:+sec.dataset.g,i};
+}
+function ablegen(d){
+ const neu=kopie();
+ if(d.art==='gruppe'){const von=d.key,nach=d.to.g>von?d.to.g-1:d.to.g;if(nach===von)return;neu.splice(nach,0,neu.splice(von,1)[0]);setGruppen(neu);zeigeZeile('[data-g="'+nach+'"]');return}
+ const von=neu.findIndex(g=>g.touren.some(t=>t.id===d.key)),vi=neu[von].touren.findIndex(t=>t.id===d.key),i=von===d.to.g&&d.to.i>vi?d.to.i-1:d.to.i;
+ if(von===d.to.g&&i===vi)return;
+ neu[d.to.g].touren.splice(i,0,neu[von].touren.splice(vi,1)[0]);setGruppen(neu);zeigeZeile('li[data-id="'+CSS.escape(d.key)+'"]');
+}
+
 /* ---------- Karte ---------- */
 const map=L.map('map',{zoomControl:false}).setView([52.45,13.4],8);
 L.control.zoom({position:'topright'}).addTo(map);
@@ -446,7 +510,6 @@ function showTour(fit){
  if(!t){tourLayer.clearLayers();setTab('touren');return}
  document.title=t.name+' · Motorradtouren';
  $('tname').textContent=t.name;
- $('desc').textContent=t.beschreibung||'';
  drawMap(t);renderMeta(t);renderLegs();umwegText();renderSave();
  if(fit)fitTo(weg.line);
 }
@@ -455,16 +518,27 @@ function renderMeta(t){
  const extras=t.stops.filter(s=>s.extra).length;if(extras)m.push(['Zwischenstopps',extras]);
  $('meta').replaceChildren(...m.map(([k,v])=>el('span',null,k?k+' ':'',el('b',{textContent:v}))));
 }
+const STIFT='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg>';
+function knopf(cls,inhalt,titel,label,tun){const b=el('button',{className:'ed x '+cls,type:'button',title:titel,innerHTML:inhalt});b.setAttribute('aria-label',label);b.addEventListener('click',tun);return b}
+const griff=()=>el('span',{className:'grip ed',textContent:'☰',title:'Zum Verschieben ziehen'});
 function renderList(){
- $('tours').replaceChildren(...tours.map(t=>{const w=compose(t);
-  const a=el('a',{href:'#'+t.id},el('b',{textContent:t.name}),el('small',{textContent:w.km+' km'+(t.rundtour?' · Rundtour':'')+(w.dauer?' · '+w.dauer:'')+(editing&&t.offen.length?' · '+t.offen.length+' Stopp'+(t.offen.length>1?'s':'')+' nicht zugeordnet':'')}));
-  a.addEventListener('click',e=>{e.preventDefault();history.replaceState(null,'',a.hash);pickFromHash()});
-  const x=el('button',{className:'ed x',type:'button',textContent:'✕',title:'Tour löschen'});x.setAttribute('aria-label','„'+t.name+'“ löschen');
-  x.addEventListener('click',()=>delTour(t));
-  const p=el('button',{className:'ed x pen',type:'button',title:'Tour umbenennen',innerHTML:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg>'});
-  p.setAttribute('aria-label','„'+t.name+'“ umbenennen');p.addEventListener('click',()=>renameTour(t));
-  return el('li',{className:t.id===cur?'on':''},a,p,x)}));
+ const benannt=gruppen.some(g=>g.name);
+ $('tours').replaceChildren(...gruppen.map((g,i)=>{
+  if(!g.touren.length&&!(editing&&benannt))return null;
+  const sec=el('section',{className:'grp'});sec.dataset.g=i;
+  if(g.name)sec.append(el('div',{className:'gh'},griff(),el('h3',{className:'nm',textContent:g.name}),
+   knopf('pen',STIFT,'Gruppe umbenennen','Gruppe „'+g.name+'“ umbenennen',()=>gruppeUmbenennen(i)),knopf('','✕','Gruppe auflösen','Gruppe „'+g.name+'“ auflösen',()=>gruppeAufloesen(i))));
+  else if(benannt)sec.append(el('div',{className:'gh'},el('h3',{textContent:'Weitere Touren'})));
+  sec.append(g.touren.length?el('ul',{className:'tours'},...g.touren.map(tourZeile)):el('div',{className:'leer',textContent:g.name?'Touren am ☰ hierher ziehen. Leere Gruppen werden nicht gespeichert.':'Touren ohne Gruppe'}));
+  return sec}).filter(Boolean));
 }
+function tourZeile(t){
+  const w=compose(t),a=el('a',{href:'#'+t.id},el('b',{className:'nm',textContent:t.name}),el('small',{textContent:w.km+' km'+(t.rundtour?' · Rundtour':'')+(w.dauer?' · '+w.dauer:'')+(editing&&t.offen.length?' · '+t.offen.length+' Stopp'+(t.offen.length>1?'s':'')+' nicht zugeordnet':'')}));
+  a.addEventListener('click',e=>{e.preventDefault();history.replaceState(null,'',a.hash);pickFromHash()});
+  const li=el('li',{className:t.id===cur?'on':''},griff(),a,knopf('pen',STIFT,'Tour umbenennen','„'+t.name+'“ umbenennen',()=>renameTour(t)),knopf('','✕','Tour löschen','„'+t.name+'“ löschen',()=>delTour(t)));
+  li.dataset.id=t.id;return li;
+}
+$('grpNew').addEventListener('click',neueGruppe);
 function renameTour(t){
  const nm=(prompt('Neuer Name der Tour (für alle sichtbar):',t.name)||'').replace(/[|\s]+/g,' ').trim().slice(0,80);
  if(nm&&nm!==t.name)sendJob('Umbenennen '+t.id+' – '+nm,nm);
@@ -550,6 +624,11 @@ $('pDetails').addEventListener('pointerdown',e=>{
  if(!li||drag||e.button||e.target.closest('button,select')||(e.pointerType!=='mouse'&&!e.target.closest('.grip')))return;
  e.preventDefault();drag={li,key:li.dataset.key,id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,on:false,to:null,over:null,since:0};
 });
+$('pTouren').addEventListener('pointerdown',e=>{
+ const g=e.target.closest('.grip');if(!g||drag||e.button)return;
+ const li=g.closest('.tours li'),sec=g.closest('.grp');
+ e.preventDefault();drag={li:li||sec,art:li?'tour':'gruppe',key:li?li.dataset.id:+sec.dataset.g,id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,on:false,to:null,over:null,since:0};
+});
 addEventListener('pointermove',e=>{
  if(!drag||e.pointerId!==drag.id)return;
  drag.x=e.clientX;drag.y=e.clientY;
@@ -568,7 +647,8 @@ function dragHit(){
  clearMarks();
  if(d.x<p.left||d.x>p.right||d.y<p.top-90||d.y>p.bottom+90){d.to=null;d.over=null;return} // neben der Liste: abbrechen
  // auch im freien Streifen rechts zählt nur die Höhe
- const y=Math.max(p.top+2,Math.min(p.bottom-2,d.y)),hit=document.elementFromPoint(Math.max(b.left+20,Math.min(b.right-20,d.x)),y);
+ const y=Math.max(p.top+2,Math.min(p.bottom-2,d.y));if(d.art){zielListe(d,y);return}
+ const hit=document.elementFromPoint(Math.max(b.left+20,Math.min(b.right-20,d.x)),y);
  const stage=hit?.closest('.stage'),li=hit?.closest('li[data-i]');let over=null;
  if(li){const r=li.getBoundingClientRect(),after=y>r.top+r.height/2;li.classList.add(after?'dropa':'dropb');d.to={i:+li.dataset.i+(after?1:0),k:+stage.dataset.k}}
  else if(stage){stage.classList.add('over');over=stage;d.to={stage:+stage.dataset.k,k:+stage.dataset.k}}
@@ -578,27 +658,34 @@ function dragHit(){
 }
 function dragLoop(){
  const d=drag;if(!d||!d.on)return;
+ const jetzt=performance.now(),takt=Math.min(150,jetzt-(d.takt||jetzt))/16.7;d.takt=jetzt; // nach Zeit statt pro Bild, damit es auf langsamen Handys nicht kriecht
  const pane=$('pane'),p=pane.getBoundingClientRect(),edge=40;
  if(d.x>=p.left&&d.x<=p.right){
   const v=d.y<p.top+edge?-(p.top+edge-d.y):d.y>p.bottom-edge?d.y-(p.bottom-edge):0;
-  if(v){const was=pane.scrollTop;pane.scrollTop+=Math.max(-10,Math.min(10,v/4));if(pane.scrollTop!==was)dragHit()}}
+  if(v){const was=pane.scrollTop;pane.scrollTop+=Math.max(-10,Math.min(10,v/4))*takt;if(pane.scrollTop!==was)dragHit()}}
  if(d.over&&!d.over.classList.contains('open')&&performance.now()-d.since>600){toggleStage(d.over,true);dragHit()}
  requestAnimationFrame(dragLoop);
 }
 function endDrag(drop){
  const d=drag;drag=null;if(d.on){clearMarks();d.ghost.remove();d.li.classList.remove('src');document.body.classList.remove('dragging');
-  if(drop&&d.to&&!(d.to.offen&&d.li.dataset.i==null))moveStop(d.key,d.to)}
+  if(drop&&d.to){if(d.art)ablegen(d);else if(!(d.to.offen&&d.li.dataset.i==null))moveStop(d.key,d.to)}}
  if(reloadLater){reloadLater=false;loadTours()}
 }
 
 /* ---------- Speichern der Anordnung ---------- */
-function renderSave(){const d=drafts[cur];$('saveBar').classList.toggle('hide',!(editing&&tab==='details'&&d&&!d.sent))}
+function renderSave(){const d=tab==='details'?drafts[cur]:listDraft;$('saveBar').classList.toggle('hide',!(editing&&d&&!d.sent))}
 $('saveBtn').addEventListener('click',async()=>{
+ if(tab!=='details'){
+  if(sigGruppen(gruppen)===sigGruppen(gruppenVon(basisListe))){say('Zieh zuerst eine Tour am ☰ in die neue Gruppe.');$('status').scrollIntoView({block:'nearest'});return}
+  $('saveBtn').disabled=true;await sendJob('Gruppieren – Touren sortiert',JSON.stringify({gruppen:listDraft.plan.filter(g=>g.touren.length)}));$('saveBtn').disabled=false;
+  listDraft.sent=Date.now();saveListe();renderSave();return}
  const t=tour(),d=drafts[t.id];if(!d)return;
  $('saveBtn').disabled=true;await sendJob('Anordnen '+t.id+' – '+t.name,JSON.stringify(d.plan));$('saveBtn').disabled=false;
  d.sent=Date.now();saveDrafts();renderSave();
 });
-$('undoBtn').addEventListener('click',()=>{const t=tour();delete drafts[t.id];saveDrafts();arrange(t);say('Änderungen verworfen.');showTour(false)});
+$('undoBtn').addEventListener('click',()=>{
+ if(tab!=='details'){listDraft=null;saveListe();ordne();say('Änderungen verworfen.');showTour(false);return}
+ const t=tour();delete drafts[t.id];saveDrafts();arrange(t);say('Änderungen verworfen.');showTour(false)});
 
 /* ---------- Aufträge an GitHub ---------- */
 const LIVE=location.hostname.endsWith('.github.io');
@@ -653,7 +740,7 @@ async function apiGet(url,accept){
  return fetch(url,{cache:'no-store',headers:h});
 }
 let jobTimer=null,lastOpen=-1,jobUntil=0;
-const jobText=s=>s.replace(/^Stopp\s+\S+\s+–/,'Neuer Stopp:').replace(/^Löschen\s+\S+\s+–/,'Löschen:').replace(/^Umbenennen\s+\S+\s+–/,'Umbenennen in:').replace(/^Anordnen\s+\S+\s+–/,'Etappen speichern:');
+const jobText=s=>s.replace(/^Stopp\s+\S+\s+–/,'Neuer Stopp:').replace(/^Löschen\s+\S+\s+–/,'Löschen:').replace(/^Umbenennen\s+\S+\s+–/,'Umbenennen in:').replace(/^Gruppieren.*/,'Gruppen und Reihenfolge speichern').replace(/^Anordnen\s+\S+\s+–/,'Etappen speichern:');
 let jobZuletzt=0;
 async function checkJobs(sofort){
  if(!sofort&&!getKey()&&Date.now()-jobZuletzt<45e3)return; // ohne Schlüssel erlaubt GitHub nur 60 Abfragen pro Stunde
@@ -662,7 +749,7 @@ async function checkJobs(sofort){
   const url=API+'/issues?state=open&per_page=20';
   const r=await apiGet(url);
   if(!r.ok){ // Abfrage-Limit von GitHub: nichts Veraltetes stehen lassen, Touren direkt neu laden
-   $('jobs').replaceChildren();if(Object.values(drafts).some(d=>d.sent))loadTours(true);
+   $('jobs').replaceChildren();if(listDraft?.sent||Object.values(drafts).some(d=>d.sent))loadTours(true);
    if(jobTimer&&Date.now()>jobUntil){clearInterval(jobTimer);jobTimer=null}return}
   const list=(await r.json()).filter(i=>!i.pull_request);
   // Direkt nach dem Ergebnis ist ein Auftrag kurz noch offen: erst als Fehler melden, wenn er wirklich liegen bleibt
@@ -694,10 +781,10 @@ async function loadTours(quiet){
   const list=await fetchTours();
   if(drag){reloadLater=true;return}
   const first=!tours.length,known=new Set(tours.map(t=>t.id)),offenVorher=tour()?.offen.length||0;
-  tours=list.map(prep);
+  basisListe=list.map(prep);ordne();
   if(first){say(tours.length?'':'Noch keine Touren.');pickFromHash();return}
   const neu=tours.find(t=>!known.has(t.id));
-  if(neu&&tab==='touren'){cur=neu.id;open.clear();history.replaceState(null,'','#'+neu.id);showTour(true);say('Neue Tour „'+neu.name+'“ ist da.');return}
+  if(neu&&tab==='touren'){cur=neu.id;open.clear();history.replaceState(null,'','#'+neu.id);showTour(true);say('Neue Tour „'+neu.name+'“ ist da.');zeigeZeile('li.on');return}
   if(!tour())cur=tours[0]?.id||null;
   showTour(false);
   if(neu||(tour()?.offen.length||0)>offenVorher||!quiet)say(neu?'Neue Tour „'+neu.name+'“ ist da.':(tour()?.offen.length||0)>offenVorher?'Neuer Zwischenstopp ist da: unten bei „Noch nicht zugeordnet“.':'Erledigt ✓');

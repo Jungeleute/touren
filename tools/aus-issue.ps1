@@ -1,6 +1,6 @@
 ﻿# Wird von .github/workflows/import.yml aufgerufen, wenn auf der Seite "Importieren" o. Ä. gedrückt wurde.
 # Titel "Neue Tour" + ein Calimoto-Link pro Zeile (optional "Name | Link")  |  "Stopp <TourId> …" + ein Link/Ort pro Zeile (optional "Name | Link")  |  "Löschen <TourId>"
-# "Umbenennen <TourId> …" + neuer Name
+# "Umbenennen <TourId> …" + neuer Name  |  "Gruppieren …" + JSON {"gruppen":[{"name":"…","touren":["<TourId>"]}]}
 # "Anordnen <TourId> …" + JSON-Plan (Reihenfolge der Zwischenstopps, von der Seite erzeugt)
 # Schreibt das Ergebnis nach $env:RUNNER_TEMP/result.md und bei Erfolg die Datei ok.
 $ErrorActionPreference = 'Stop'
@@ -28,6 +28,11 @@ elseif ($title -match '^\s*Anordnen\s+([A-Za-z0-9_-]+)') {
   $id = $Matches[1]; $a = $body.IndexOf('{'); $b = $body.LastIndexOf('}')
   if ($a -lt 0 -or $b -le $a) { $ok = $false; $log.Add('❌ Kein Plan gefunden.') }
   else { $json = $body.Substring($a, $b - $a + 1); Invoke-Step $id { & $tool -Anordnen $id -Plan $json } }
+}
+elseif ($title -match '^\s*Gruppieren\b') {
+  $a = $body.IndexOf('{'); $b = $body.LastIndexOf('}')
+  if ($a -lt 0 -or $b -le $a) { $ok = $false; $log.Add('❌ Kein Plan gefunden.') }
+  else { $json = $body.Substring($a, $b - $a + 1); Invoke-Step 'Gruppen' { & $tool -Gruppieren -Plan $json } }
 }
 elseif ($title -match '^\s*Umbenennen\s+([A-Za-z0-9_-]+)') {
   $id = $Matches[1]; $name = "$($body -split "`r?`n" | ForEach-Object Trim | Where-Object { $_ } | Select-Object -First 1)"

@@ -3,9 +3,10 @@
 #   .\tools\touren.ps1 -Stopp 'https://maps.app.goo.gl/...' -TourId XXXX [-Name 'Tanken']  # Zwischenstopp hinzufügen (zuerst "nicht zugeordnet")
 #   .\tools\touren.ps1 -Anordnen XXXX -Plan '{"stopps":[{"key":"…","nach":3}],"offen":["…"],"weg":["…"]}'  # Stopps einordnen
 #   .\tools\touren.ps1 -Umbenennen XXXX -Name 'Alpenrunde'                         # Tour umbenennen
+#   .\tools\touren.ps1 -Gruppieren -Plan '{"gruppen":[{"name":"Berlin","touren":["XXXX"]},{"name":"","touren":["YYYY"]}]}'  # Gruppen und Reihenfolge
 #   .\tools\touren.ps1 -Loeschen XXXX                                              # Tour entfernen
 #   .\tools\touren.ps1 -Liste
-param([string]$Tour, [string]$Stopp, [string]$TourId, [string]$Name, [string]$Loeschen, [string]$Umbenennen, [string]$Anordnen, [string]$Plan, [switch]$Liste)
+param([string]$Tour, [string]$Stopp, [string]$TourId, [string]$Name, [string]$Loeschen, [string]$Umbenennen, [string]$Anordnen, [string]$Plan, [switch]$Gruppieren, [switch]$Liste)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $file = Join-Path $root 'tours.json'
@@ -102,7 +103,9 @@ if ($Tour) {
   if ($Name) { $t.name = $Name } # eigener Name geht vor
   if ($old -and $old.PSObject.Properties['umwege']) { $t | Add-Member -NotePropertyName umwege -NotePropertyValue @($old.umwege) -Force }
   [void](Set-Umwege $t)
-  $tours = @($t) + @($tours | Where-Object { $_.id -ne $id })
+  if ($old -and $old.gruppe) { $t | Add-Member -NotePropertyName gruppe -NotePropertyValue $old.gruppe -Force }
+  # neue Touren kommen nach oben, vorhandene behalten ihren Platz
+  $tours = @(if ($old) { foreach ($x in $tours) { if ($x.id -eq $id) { $t } else { $x } } } else { $t; $tours })
   Save-Tours $tours
   "TOUR $id | $($t.name) | $($t.km) km"
   return
@@ -128,6 +131,23 @@ if ($Anordnen) {
   $fehlt = Set-Umwege $t
   Save-Tours $tours
   "ANGEORDNET '$($t.name)': $(@($t.stops | Where-Object { $_.extra }).Count) Zwischenstopp(s) in Etappen, $(@(Get-Offen $t).Count) nicht zugeordnet$(if ($fehlt) { ". Achtung: $fehlt Umweg(e) konnten nicht berechnet werden, dort ist die Linie gerade" })"
+  return
+}
+# Reihenfolge und Gruppen setzen. Was der Plan nicht nennt (z. B. gerade erst importiert), behält seine Gruppe und kommt ans Ende.
+if ($Gruppieren) {
+  $rest = New-Object System.Collections.ArrayList; foreach ($x in $tours) { [void]$rest.Add($x) }
+  $neu = New-Object System.Collections.ArrayList; $namen = New-Object System.Collections.ArrayList
+  foreach ($g in @(($Plan | ConvertFrom-Json).gruppen | Where-Object { $_ })) {
+    $gn = ("$($g.name)" -replace '\s+', ' ').Trim()
+    foreach ($gid in @($g.touren | Where-Object { $_ })) {
+      $x = $rest | Where-Object { $_.id -ceq $gid } | Select-Object -First 1
+      if (-not $x) { continue }
+      $rest.Remove($x); [void]$neu.Add($x)
+      if ($gn) { $x | Add-Member -NotePropertyName gruppe -NotePropertyValue $gn -Force; if (-not $namen.Contains($gn)) { [void]$namen.Add($gn) } }
+      else { $x.PSObject.Properties.Remove('gruppe') } } }
+  if (-not $neu.Count) { throw 'Der Plan enthält keine bekannte Tour.' }
+  Save-Tours (@($neu) + @($rest))
+  "GRUPPIERT: $(if ($namen.Count) { $namen -join ', ' } else { 'keine Gruppen, nur Reihenfolge' })"
   return
 }
 if ($Umbenennen) {

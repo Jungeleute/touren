@@ -114,7 +114,7 @@ li.dropb::before,li.dropa::after,.grp.dropb::before,.grp.dropa::after{content:""
  #saveBar b{display:none}
 }
 
-/* Intro beim ersten Besuch: die fünf Motorräder fahren als Gruppe von rechts nach links.
+/* Intro beim Öffnen der Seite: die fünf Motorräder fahren als Gruppe von rechts nach links.
    --u ist ein Bildpunkt der Vorlage (GIF 960x360), alle Maße darin sind von dort übernommen. */
 #intro{position:fixed;inset:0;z-index:3000;overflow:hidden;background:#f7f7f6;cursor:pointer;transition:opacity .45s;--u:calc(min(46vw,32vh,280px)/150)}
 #intro.weg{opacity:0;pointer-events:none}
@@ -140,12 +140,14 @@ li.dropb::before,li.dropa::after,.grp.dropb::before,.grp.dropa::after{content:""
 </head>
 <body>
 <script>
-/* Intro: einmal pro Gerät, danach nie wieder. Nochmal ansehen: ?intro an die Adresse hängen.
-   Nach einem neuen Intro FASSUNG erhöhen, dann sehen es alle wieder genau einmal. */
+/* Intro: läuft bei jedem Öffnen der Seite. Einzige Ausnahme: Hat das Handy die Seite während der Fahrt mit Google Maps
+   aus dem Speicher geworfen und lädt sie beim Zurückkommen neu, geht es ohne Intro gleich mit den Etappen weiter. */
 (()=>{
- const FASSUNG='2',immer=new URLSearchParams(location.search).has('intro');let gesehen=true;
- try{gesehen=localStorage.getItem('touren-intro')===FASSUNG}catch{}
- if(!immer&&(gesehen||matchMedia('(prefers-reduced-motion:reduce)').matches))return;
+ const MAPS='touren-maps';let zurueck=false;
+ try{zurueck=!!sessionStorage.getItem(MAPS);sessionStorage.removeItem(MAPS)}catch{}
+ document.addEventListener('click',e=>{if(e.target.closest('a[href^="https://www.google.com/maps/"]'))try{sessionStorage.setItem(MAPS,'1')}catch{}});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')try{sessionStorage.removeItem(MAPS)}catch{}});
+ if(zurueck||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
  const box=document.createElement('div');box.id='intro';
  // Bild, links, oben, Breite (Maße aus der Vorlage)
  const raeder=[['g1',0,150.8,185.3],['g2',185.2,169,148],['g3',333.2,176.8,129.3],['g4',467.2,170.8,125.3],['g5',595.2,168.8,117.3]];
@@ -154,7 +156,7 @@ li.dropb::before,li.dropa::after,.grp.dropb::before,.grp.dropa::after{content:""
   +'</div></div><button type="button">Überspringen</button>';
  document.body.append(box);
  let fertig=false;
- const ende=()=>{if(fertig)return;fertig=true;try{localStorage.setItem('touren-intro',FASSUNG)}catch{}
+ const ende=()=>{if(fertig)return;fertig=true;
   removeEventListener('keydown',ende);box.classList.add('weg');setTimeout(()=>box.remove(),500)};
  box.addEventListener('click',ende);addEventListener('keydown',ende);
  // erst losfahren, wenn alle Bilder da sind; bei sehr langsamem Netz ohne Intro weiter

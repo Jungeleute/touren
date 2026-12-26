@@ -2,9 +2,10 @@
 #   .\tools\touren.ps1 -Tour  'https://calimoto.com/de/calimotour/...-tt-XXXX' [-Name 'Alpenrunde']  # Calimoto-Tour importieren/aktualisieren (mit -Name auch umbenennen)
 #   .\tools\touren.ps1 -Stopp 'https://maps.app.goo.gl/...' -TourId XXXX [-Name 'Tanken']  # Zwischenstopp hinzufügen (zuerst "nicht zugeordnet")
 #   .\tools\touren.ps1 -Anordnen XXXX -Plan '{"stopps":[{"key":"…","nach":3}],"offen":["…"],"weg":["…"]}'  # Stopps einordnen
+#   .\tools\touren.ps1 -Umbenennen XXXX -Name 'Alpenrunde'                         # Tour umbenennen
 #   .\tools\touren.ps1 -Loeschen XXXX                                              # Tour entfernen
 #   .\tools\touren.ps1 -Liste
-param([string]$Tour, [string]$Stopp, [string]$TourId, [string]$Name, [string]$Loeschen, [string]$Anordnen, [string]$Plan, [switch]$Liste)
+param([string]$Tour, [string]$Stopp, [string]$TourId, [string]$Name, [string]$Loeschen, [string]$Umbenennen, [string]$Anordnen, [string]$Plan, [switch]$Liste)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $file = Join-Path $root 'tours.json'
@@ -128,6 +129,13 @@ if ($Anordnen) {
   Save-Tours $tours
   "ANGEORDNET '$($t.name)': $(@($t.stops | Where-Object { $_.extra }).Count) Zwischenstopp(s) in Etappen, $(@(Get-Offen $t).Count) nicht zugeordnet$(if ($fehlt) { ". Achtung: $fehlt Umweg(e) konnten nicht berechnet werden, dort ist die Linie gerade" })"
   return
+}
+if ($Umbenennen) {
+  $t = $tours | Where-Object { $_.id -eq $Umbenennen }
+  if (-not $t) { throw "Tour '$Umbenennen' nicht gefunden." }
+  if (-not "$Name".Trim()) { throw 'Kein neuer Name angegeben.' }
+  $alt = $t.name; $t.name = $Name.Trim(); Save-Tours $tours
+  "UMBENANNT '$alt' in '$($t.name)'"; return
 }
 if ($Loeschen) {
   $n = @($tours).Count; $tours = @($tours | Where-Object { $_.id -ne $Loeschen })

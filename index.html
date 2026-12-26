@@ -49,10 +49,11 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 .tours li{display:flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding-right:4px}
 .tours a{display:block;flex:1;padding:10px 14px;color:var(--ink);text-decoration:none;min-height:44px;overflow-wrap:anywhere}
 .tours small{display:block;color:var(--mute)}
-.tours li .x{border:0}
+.tours li .x{border:0;width:40px}.edit .tours li{gap:0}.edit .tours a{padding-right:4px}
 .tours li.on{border-color:var(--red);box-shadow:inset 5px 0 0 var(--red)}.tours li.on b{color:var(--red)}
 .x{width:44px;padding:0;flex:none;color:var(--red);font-size:18px;background:transparent}
 .x:hover{background:var(--red);color:#fff;border-color:var(--red)}
+.x.pen{color:var(--mute)}.x.pen:hover{background:var(--line);color:var(--ink);border-color:var(--line)}.pen svg{display:block;margin:auto}
 
 /* Etappen: --c ist die Farbe der Etappe, auf der Karte dieselbe */
 #legs{display:grid;gap:8px}
@@ -213,7 +214,7 @@ body.dragging .src{opacity:.35}
      <div class="row"><input id="stopName" placeholder="Name, z. B. Tanken (optional)" aria-label="Name" style="flex:1"><button class="pri">Hinzufügen</button></div>
     </form>
    </div>
-   <button class="ed" id="delBtn" style="margin-top:16px">Tour löschen</button>
+   <div class="row ed" style="margin-top:16px"><button id="renBtn" type="button">Tour umbenennen</button><button id="delBtn" type="button">Tour löschen</button></div>
   </section>
  </div>
  <div id="saveBar" class="hide"><b>Änderungen noch nicht gespeichert</b><button class="pri" id="saveBtn">Änderungen speichern</button><button id="undoBtn">Verwerfen</button></div>
@@ -460,7 +461,13 @@ function renderList(){
   a.addEventListener('click',e=>{e.preventDefault();history.replaceState(null,'',a.hash);pickFromHash()});
   const x=el('button',{className:'ed x',type:'button',textContent:'✕',title:'Tour löschen'});x.setAttribute('aria-label','„'+t.name+'“ löschen');
   x.addEventListener('click',()=>delTour(t));
-  return el('li',{className:t.id===cur?'on':''},a,x)}));
+  const p=el('button',{className:'ed x pen',type:'button',title:'Tour umbenennen',innerHTML:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg>'});
+  p.setAttribute('aria-label','„'+t.name+'“ umbenennen');p.addEventListener('click',()=>renameTour(t));
+  return el('li',{className:t.id===cur?'on':''},a,p,x)}));
+}
+function renameTour(t){
+ const nm=(prompt('Neuer Name der Tour (für alle sichtbar):',t.name)||'').replace(/[|\s]+/g,' ').trim().slice(0,80);
+ if(nm&&nm!==t.name)sendJob('Umbenennen '+t.id+' – '+nm,nm);
 }
 function delTour(t){if(confirm('„'+t.name+'“ für alle löschen?'))sendJob('Löschen '+t.id+' – '+t.name,'Tour löschen: '+t.name)}
 
@@ -637,6 +644,7 @@ $('stopForm').addEventListener('submit',e=>{e.preventDefault();const t=tour();if
  sendJob('Stopp '+t.id+' – '+t.name,(nm&&lines.length===1?nm+' | ':'')+lines.join('\n'));
  $('stopIn').value='';$('stopName').value=''});
 $('delBtn').addEventListener('click',()=>{const t=tour();if(t)delTour(t)});
+$('renBtn').addEventListener('click',()=>{const t=tour();if(t)renameTour(t)});
 
 // laufende Aufträge anzeigen; wenn einer fertig ist, Touren neu laden
 async function apiGet(url,accept){
@@ -645,7 +653,7 @@ async function apiGet(url,accept){
  return fetch(url,{cache:'no-store',headers:h});
 }
 let jobTimer=null,lastOpen=-1,jobUntil=0;
-const jobText=s=>s.replace(/^Stopp\s+\S+\s+–/,'Neuer Stopp:').replace(/^Löschen\s+\S+\s+–/,'Löschen:').replace(/^Anordnen\s+\S+\s+–/,'Etappen speichern:');
+const jobText=s=>s.replace(/^Stopp\s+\S+\s+–/,'Neuer Stopp:').replace(/^Löschen\s+\S+\s+–/,'Löschen:').replace(/^Umbenennen\s+\S+\s+–/,'Umbenennen in:').replace(/^Anordnen\s+\S+\s+–/,'Etappen speichern:');
 let jobZuletzt=0;
 async function checkJobs(sofort){
  if(!sofort&&!getKey()&&Date.now()-jobZuletzt<45e3)return; // ohne Schlüssel erlaubt GitHub nur 60 Abfragen pro Stunde

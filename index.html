@@ -362,11 +362,8 @@ function badge(p,text,c,w){L.marker(p,{icon:L.divIcon({className:'',html:'<div c
 function drawMap(t){
  tourLayer.clearLayers();dots=[];weg=compose(t);
  const{line,segs}=weg;
- const stueck=(von,bis,rand)=>{
-  L.polyline(line.slice(von,bis+1),{...rand,interactive:false}).addTo(tourLayer);
-  segs.forEach(([a,b],k)=>{a=Math.max(a,von);b=Math.min(b,bis);if(b>a)L.polyline(line.slice(a,b+1),{color:color(k),weight:5}).bindTooltip('Etappe '+(k+1),{sticky:true}).addTo(tourLayer)})};
- stueck(0,line.length-1,{color:'#fff',weight:9,opacity:.85});
- for(const u of weg.umwege)stueck(u.von,u.bis,{color:'#f5b301',weight:13,opacity:1});
+ L.polyline(line,{color:'#fff',weight:9,opacity:.85,interactive:false}).addTo(tourLayer);
+ segs.forEach(([a,b],k)=>{if(b>a)L.polyline(line.slice(a,b+1),{color:color(k),weight:5}).bindTooltip('Etappe '+(k+1),{sticky:true}).addTo(tourLayer)});
  const n=t.stops.length;
  t.stops.forEach((s,i)=>{if(s.lat==null||s.extra)return;
   dots.push(L.circleMarker([s.lat,s.lon],{radius:dotSize(),color:color(legAt(i,n)),weight:2,fillColor:'#fff',fillOpacity:1}).bindTooltip(s.name,{direction:'top'}).addTo(tourLayer))});

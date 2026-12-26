@@ -1,5 +1,5 @@
 ﻿# Pflege von tours.json für die Motorradtouren-Seite.
-#   .\tools\touren.ps1 -Tour  'https://calimoto.com/de/calimotour/...-tt-XXXX'     # Calimoto-Tour importieren/aktualisieren
+#   .\tools\touren.ps1 -Tour  'https://calimoto.com/de/calimotour/...-tt-XXXX' [-Name 'Alpenrunde']  # Calimoto-Tour importieren/aktualisieren (mit -Name auch umbenennen)
 #   .\tools\touren.ps1 -Stopp 'https://maps.app.goo.gl/...' -TourId XXXX [-Name 'Tanken']  # Zwischenstopp hinzufügen (zuerst "nicht zugeordnet")
 #   .\tools\touren.ps1 -Anordnen XXXX -Plan '{"stopps":[{"key":"…","nach":3}],"offen":["…"],"weg":["…"]}'  # Stopps einordnen
 #   .\tools\touren.ps1 -Loeschen XXXX                                              # Tour entfernen
@@ -98,6 +98,7 @@ if ($Tour) {
       $t.stops = @(foreach ($s in $old.stops) { if ($s.extra) { $s } else { $neu[$i]; $i++ } })
     } else { $offen = @($extra) + @($offen) }
     if ($offen.Count) { $t | Add-Member -NotePropertyName offen -NotePropertyValue @($offen) -Force } }
+  if ($Name) { $t.name = $Name } # eigener Name geht vor
   if ($old -and $old.PSObject.Properties['umwege']) { $t | Add-Member -NotePropertyName umwege -NotePropertyValue @($old.umwege) -Force }
   [void](Set-Umwege $t)
   $tours = @($t) + @($tours | Where-Object { $_.id -ne $id })

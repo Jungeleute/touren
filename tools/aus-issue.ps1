@@ -1,5 +1,5 @@
 ﻿# Wird von .github/workflows/import.yml aufgerufen, wenn auf der Seite "Importieren" o. Ä. gedrückt wurde.
-# Titel "Neue Tour" + Calimoto-Link(s)  |  "Stopp <TourId> …" + ein Link/Ort pro Zeile (optional "Name | Link")  |  "Löschen <TourId>"
+# Titel "Neue Tour" + ein Calimoto-Link pro Zeile (optional "Name | Link")  |  "Stopp <TourId> …" + ein Link/Ort pro Zeile (optional "Name | Link")  |  "Löschen <TourId>"
 # "Anordnen <TourId> …" + JSON-Plan (Reihenfolge der Zwischenstopps, von der Seite erzeugt)
 # Schreibt das Ergebnis nach $env:RUNNER_TEMP/result.md und bei Erfolg die Datei ok.
 $ErrorActionPreference = 'Stop'
@@ -32,9 +32,15 @@ elseif ($title -match '^\s*L(ö|oe)schen\s+([A-Za-z0-9_-]+)') {
   $id = $Matches[2]; Invoke-Step $id { & $tool -Loeschen $id }
 }
 else {
-  $urls = [regex]::Matches("$title`n$body", 'https?://(?:www\.)?calimoto\.com/[^\s<>")]+') | ForEach-Object Value | Select-Object -Unique
-  if (-not $urls) { $ok = $false; $log.Add('❌ Kein Calimoto-Link gefunden. Er muss so aussehen: https://calimoto.com/de/calimotour/…-tt-XXXX') }
-  foreach ($u in $urls) { Invoke-Step $u { & $tool -Tour $u } }
+  $gesehen = New-Object System.Collections.Generic.List[string]
+  foreach ($line in ("$title`n$body" -split "`r?`n")) {
+    foreach ($m in [regex]::Matches($line, 'https?://(?:www\.)?calimoto\.com/[^\s<>")]+')) {
+      $u = $m.Value; if ($gesehen.Contains($u)) { continue }; $gesehen.Add($u)
+      $name = if ($line.Substring(0, $m.Index) -match '^\s*([^|]*[^|\s])\s*\|\s*$') { $Matches[1] } else { '' }
+      Invoke-Step $u { & $tool -Tour $u -Name $name }
+    }
+  }
+  if (-not $gesehen.Count) { $ok = $false; $log.Add('❌ Kein Calimoto-Link gefunden. Er muss so aussehen: https://calimoto.com/de/calimotour/…-tt-XXXX') }
 }
 
 $text = ($log -join "`n") + "`n`n" + $(if ($ok) { 'Fertig. In ca. einer Minute auf der Seite sichtbar.' } else { 'Nicht alles hat geklappt. Bitte Link prüfen und neu senden.' })

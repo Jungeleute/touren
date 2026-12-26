@@ -175,9 +175,9 @@ body.dragging .src{opacity:.35}
    <ul class="tours" id="tours"></ul>
    <div class="card ed">
     <h2>Neue Tour</h2>
-    <form id="tourForm" class="row" style="margin-top:8px">
-     <input id="tourUrl" type="url" required placeholder="Calimoto-Link einfügen" aria-label="Calimoto-Link" style="flex:1 1 200px">
-     <button class="pri">Importieren</button>
+    <form id="tourForm" class="field" style="margin-top:8px">
+     <input id="tourUrl" type="url" required placeholder="Calimoto-Link einfügen" aria-label="Calimoto-Link">
+     <div class="row"><input id="tourName" maxlength="80" autocomplete="off" placeholder="Name (optional)" aria-label="Name der Tour" style="flex:1"><button class="pri">Importieren</button></div>
     </form>
     <p class="hint" id="sendHint"></p>
     <details id="keyBox" style="margin-top:6px"><summary id="keySum">Ein-Klick-Schlüssel</summary>
@@ -629,7 +629,8 @@ $('keyDel').addEventListener('click',()=>{if(confirm('Schlüssel von diesem Ger�
 renderKey();
 $('tourForm').addEventListener('submit',e=>{e.preventDefault();const u=$('tourUrl').value.trim();
  if(!/calimoto\.com\//.test(u)){say('Das ist kein Calimoto-Link.',true);return}
- sendJob('Neue Tour',u);$('tourUrl').value=''});
+ const nm=$('tourName').value.replace(/[|\s]+/g,' ').trim(); // ohne Namen gilt der von calimoto
+ sendJob('Neue Tour'+(nm?' – '+nm:''),(nm?nm+' | ':'')+u);$('tourUrl').value='';$('tourName').value=''});
 $('stopForm').addEventListener('submit',e=>{e.preventDefault();const t=tour();if(!t)return;
  const lines=$('stopIn').value.split('\n').map(s=>s.trim()).filter(Boolean),nm=$('stopName').value.trim().replace(/\|/g,'');
  if(!lines.length)return;
